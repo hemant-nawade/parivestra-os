@@ -1,0 +1,48 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { Button, Input, Label, Select } from '@/components/form';
+import { Card, Empty, ErrorBox } from '@/components/ui';
+import { useAuth } from '@/core/auth';
+import { fetchActors, fetchDeals, fetchParties } from '@/lib/core';
+import { fetchTargets, setTarget } from '@/lib/pulse';
+import { useQuery } from '@/lib/useQuery';
+import { inr } from '@/lib/format';
+
+export default function Targets() {
+  const { isLeadOrAdmin } = useAuth();
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [dealId, setDealId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const deals = useQuery(fetchDeals);
+  const parties = useQuery(fetchParties);
+  const actors = useQuery(fetchActors);
+  const actorName = (id: string) => (actors.data ?? []).find((a) => a.id === id)?.display_name ?? '—';
+  const targets = useQuery(() => fetchTargets(month), [month]);
+  const partyNames = useMemo(() => new Map((parties.data ?? []).map((p) => [p.id, p.name])), [parties.data]);
+  const liveDeals = (deals.data ?? []).filter((d) => d.status === 'live');
+
+  async function save(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError(null);
+    try {
+      await setTarget(dealId, `${month}-01`, Number(amount));
+      setAmount(''); targets.refetch();
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  }
+
+  return <div className="flex flex-col gap-3.5">
+    <div><h1 className="text-xl font-bold tracking-tight">Pulse · Monthly targets</h1><p className="mt-0.5 text-[12px] text-muted">Set one monthly revenue target for each live deal.</p></div>
+    {error !== null && <ErrorBox error={error} />}
+    <Card title="Target period" right={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="!w-40 !py-1" />}>
+      {isLeadOrAdmin ? <form onSubmit={save} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
+        <div><Label>LIVE DEAL</Label><Select value={dealId} onChange={(e) => setDealId(e.target.value)} required><option value="">Select deal</option>{liveDeals.map((d) => <option key={d.id} value={d.id}>{partyNames.get(d.brand_id) ?? 'Brand'} × {partyNames.get(d.partner_id) ?? 'Partner'}</option>)}</Select></div>
+        <div><Label>MONTHLY TARGET (₹)</Label><Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="e.g. 500000" /></div>
+        <Button type="submit" disabled={busy || !dealId || !amount || Number(amount) <= 0}>{busy ? 'Saving…' : 'Save target'}</Button>
+      </form> : <p className="text-[12px] text-muted">Only a lead or admin can create or update monthly targets.</p>}
+    </Card>
+    <Card title="Saved targets" right={`${targets.data?.length ?? 0} deals`}>
+      {targets.error !== null && <ErrorBox error={targets.error} />}
+      {targets.loading && !targets.data ? <Empty>Loading targets…</Empty> : (targets.data ?? []).length === 0 ? <Empty>No targets set for this month.</Empty> : <div className="overflow-x-auto"><table className="w-full border-collapse"><thead><tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted"><th className="pb-2">DEAL</th><th className="pb-2">TARGET</th><th className="pb-2">SET BY</th><th className="pb-2">UPDATED</th></tr></thead><tbody className="text-[11.5px] text-[#40506B]">{(targets.data ?? []).map((t) => { const d = liveDeals.find((x) => x.id === t.deal_id); return <tr key={t.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 font-semibold text-navy">{d ? `${partyNames.get(d.brand_id) ?? 'Brand'} × ${partyNames.get(d.partner_id) ?? 'Partner'}` : 'Deal'}</td><td className="py-2.5">{inr(Number(t.amount))}</td><td className="py-2.5">{actorName(t.set_by)}</td><td className="py-2.5">{new Date(t.created_at).toLocaleDateString()}</td></tr>; })}</tbody></table></div>}
+    </Card>
+  </div>;
+}

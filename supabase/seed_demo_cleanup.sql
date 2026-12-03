@@ -1,0 +1,37 @@
+-- Removes the demo data loaded by seed_demo.sql. Real logins and their actors stay.
+begin;
+delete from workflow_run_steps;
+delete from workflow_runs;
+delete from workflow_steps;
+delete from workflows;
+delete from dsp_opportunities;
+delete from dsp_media_map;
+delete from dsp_campaigns;
+delete from dependencies where actor_id in (select id from actors where profile_id is null);
+delete from task_logs where report_id in (select r.id from daily_reports r join actors a on a.id = r.actor_id where a.profile_id is null);
+delete from daily_reports where actor_id in (select id from actors where profile_id is null);
+delete from improvement_applications;
+delete from improvement_notes;
+delete from insight_evidence;
+delete from insights;
+delete from entity_facts;
+delete from entity_cards;
+delete from brain_chunks;
+delete from brain_docs;
+delete from outcomes;
+delete from feedback_scores;
+delete from expectations;
+delete from agent_runs;
+delete from tasks;
+-- revenue entries are immutable by design: lift the delete guard only for the demo cleanup
+alter table revenue_entries disable trigger pulse_revenue_entry_no_delete;
+delete from revenue_entries;
+alter table revenue_entries enable trigger pulse_revenue_entry_no_delete;
+delete from monthly_targets;
+delete from deals;
+delete from parties;
+delete from events;
+delete from agents where code in ('AG-GAP-01', 'AG-SCOUT-01', 'AG-PROP-01', 'AG-EOD-01');
+delete from actors where profile_id is null and kind = 'person' and display_name in ('Aryan', 'Akansha', 'Aastha', 'Shubham');
+delete from actors a where a.kind = 'agent' and not exists (select 1 from agents g where g.id = a.id);
+commit;
