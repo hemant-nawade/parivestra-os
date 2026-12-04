@@ -110,7 +110,7 @@ export default function SubmitEod() {
 
   if (step === 'processing') {
     return (
-      <Card title="AI processing">
+      <Card title="AI is reading your report">
         <div className="mb-3 text-[14px]" role="status">
           Status: <Badge tone={failed ? 'bad' : 'agent'}>{proc?.status ?? 'queued'}</Badge>
           {!failed && !error && <span className="ml-2 text-muted">Waiting for the extraction service…</span>}
@@ -133,10 +133,10 @@ export default function SubmitEod() {
     const ai = proc.ai_output!;
     return (
       <div className="space-y-4">
-        <Card title="1. Your original report" right={<Badge tone="ok">your input</Badge>}>
+        <Card title="1. What you wrote" right={<Badge tone="ok">your input</Badge>}>
           <pre className="whitespace-pre-wrap text-[14.5px]">{proc.original_text}</pre>
         </Card>
-        <Card title="2. What the AI extracted" right={<Badge tone="agent">AI output · read only</Badge>}>
+        <Card title="2. What the AI understood" right={<Badge tone="agent">AI · read only</Badge>}>
           <p className="mb-2 text-[13.5px] text-muted">
             Reported figures are claims, not confirmed. {ai.confidence !== null && `Model self-reported confidence: ${Math.round(ai.confidence * 100)}%.`}
           </p>
@@ -145,7 +145,7 @@ export default function SubmitEod() {
           )}
           <pre className="max-h-48 overflow-auto rounded bg-canvas p-2 text-[13px]">{JSON.stringify(ai.tasks, null, 2)}</pre>
         </Card>
-        <Card title="3. Your corrected version" right={<Badge tone="ok">employee-corrected · this is what gets saved</Badge>}>
+        <Card title="3. Fix anything wrong, then submit" right={<Badge tone="ok">this is what gets saved</Badge>}>
           <div className="space-y-3">
             {review.map((e, i) => (
               <div key={e.key}>
@@ -155,7 +155,7 @@ export default function SubmitEod() {
                   onRemove={() => setReview(review.filter((_, j) => j !== i))} />
               </div>
             ))}
-            <Button variant="ghost" onClick={() => setReview([...review, emptyEntry()])}>Add a task entry</Button>
+            <Button variant="ghost" onClick={() => setReview([...review, emptyEntry()])}>Add a task</Button>
           </div>
           {!!error && <div className="mt-3"><ErrorBox error={error} /></div>}
           <div className="mt-4 flex gap-2">
@@ -173,18 +173,18 @@ export default function SubmitEod() {
 
   const fe = showErr ? errs(true) : {};
   return (
-    <Card title={editId ? 'Edit EOD report' : 'Submit EOD'}>
+    <Card title={editId ? 'Edit EOD report' : 'Report my day'}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Reporting date" error={fe.date}>
           <Input type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
       <div className="mt-3">
-        <Field label="What did you do today? Include numbers and where they came from." error={fe.text}>
+        <Field label="What did you do today? Write normally, like a WhatsApp message. Add numbers and where they came from." error={fe.text}>
           <textarea className={inputCls} rows={6} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
       </div>
-      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Task entries (optional with AI, required without)</h3>
+      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Tasks (optional if you use AI)</h3>
       {showErr && errs(false).entries && !text && <p role="alert" className="mb-2 text-[12.5px] font-semibold text-bad">{errs(false).entries}</p>}
       <div className="space-y-3">
         {entries.map((e, i) => (
@@ -193,19 +193,19 @@ export default function SubmitEod() {
             onRemove={() => setEntries(entries.filter((_, j) => j !== i))} />
         ))}
       </div>
-      <Button variant="ghost" className="mt-2" onClick={() => setEntries([...entries, emptyEntry()])}>Add a task entry</Button>
-      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Blockers</h3>
+      <Button variant="ghost" className="mt-2" onClick={() => setEntries([...entries, emptyEntry()])}>Add a task</Button>
+      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Anything stopping your work?</h3>
       {blockers.map((b, i) => (
         <div key={i} className="mb-2 flex gap-2">
           <Input value={b} aria-label={`Blocker ${i + 1}`} onChange={(e) => setBlockers(blockers.map((x, j) => (j === i ? e.target.value : x)))} />
           <Button variant="ghost" onClick={() => setBlockers(blockers.filter((_, j) => j !== i))}>Remove</Button>
         </div>
       ))}
-      <Button variant="ghost" onClick={() => setBlockers([...blockers, ''])}>Add a blocker</Button>
+      <Button variant="ghost" onClick={() => setBlockers([...blockers, ''])}>Add a problem</Button>
       {!!error && <div className="mt-3"><ErrorBox error={error} /></div>}
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button onClick={processWithAi} disabled={busy}>Process with AI</Button>
-        <Button variant="ghost" onClick={saveWithoutAi} disabled={busy}>Save without AI</Button>
+        <Button onClick={processWithAi} disabled={busy}>Check with AI</Button>
+        <Button variant="ghost" onClick={saveWithoutAi} disabled={busy}>Save as it is</Button>
       </div>
       <p className="mt-2 text-[12.5px] text-muted">Your draft is stored in this browser until you submit.</p>
     </Card>

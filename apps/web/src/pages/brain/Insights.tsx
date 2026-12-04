@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { Card, Empty, ErrorBox, Stat } from '@/components/ui';
 import { fetchEvidence, fetchInsights } from '@/lib/brain';
 import { inr, pct } from '@/lib/format';
@@ -28,17 +29,13 @@ export default function Insights() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Insights</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">
-          Har insight ke saath uska evidence aur rupee value. Source nahi to claim nahi — ye
-          database mein enforce hai.
-        </p>
+        <PageTitle to="/brain/insights" />
       </div>
 
       <div className="flex gap-3">
-        <Stat label="INSIGHTS" value={String(rows.length)} sub="last 60" />
-        <Stat label="UPSIDE FOUND" value={inr(upside)} sub="per day, if acted on" tone="ok" />
-        <Stat label="DOWNSIDE FLAGGED" value={inr(downside)} sub="per day at risk" tone="bad" />
+        <Stat label="Alerts & ideas" value={String(rows.length)} sub="last 60" />
+        <Stat label="Extra money possible" value={inr(upside)} sub="per day, if acted on" tone="ok" />
+        <Stat label="Money at risk" value={inr(downside)} sub="per day at risk" tone="bad" />
         <Stat
           label="ACTED ON"
           value={`${rows.filter((r) => r.acted_on).length} / ${rows.length}`}
@@ -46,7 +43,7 @@ export default function Insights() {
         />
       </div>
 
-      <Card title="Latest" right={insights.loading ? 'loading…' : undefined}>
+      <Card title="Latest alerts & ideas" right={insights.loading ? 'loading…' : undefined}>
         {!insights.loading && rows.length === 0 && (
           <Empty>Abhi koi insight nahi. Module data bhejna shuru karenge to yahan aayenge.</Empty>
         )}

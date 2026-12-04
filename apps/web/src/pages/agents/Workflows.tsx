@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useState, type FormEvent } from 'react';
 import { ActorChip, Card, Empty, ErrorBox } from '@/components/ui';
 import { Badge, Button, Input, Label, Modal, Select } from '@/components/form';
@@ -34,12 +35,9 @@ export default function Workflows() {
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Agents, humans & workflows</h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Build a process once: which agent or person does each step, and where a human must approve. Every step becomes a task on the board.
-          </p>
+          <PageTitle to="/workflows" />
         </div>
-        {isLeadOrAdmin && <Button className="ml-auto" onClick={() => setBuilderOpen(true)}>+ Workflow</Button>}
+        {isLeadOrAdmin && <Button className="ml-auto" onClick={() => setBuilderOpen(true)}>+ New process</Button>}
       </div>
       {err !== null && <ErrorBox error={err} />}
 
@@ -51,7 +49,7 @@ export default function Workflows() {
 
       <div className="grid gap-3.5 lg:grid-cols-2">
         {(workflows.data ?? []).map((w) => (
-          <Card key={w.id} title={w.name} right={<Badge tone={w.active ? 'ok' : 'muted'}>{w.active ? 'Active' : 'Off'}</Badge>}>
+          <Card key={w.id} title={w.name} right={<Badge tone={w.active ? 'ok' : 'muted'}>{w.active ? 'On' : 'Off'}</Badge>}>
             {w.description && <p className="mb-2.5 text-[13px] text-muted">{w.description}</p>}
             <ol className="flex flex-col gap-1.5">
               {w.workflow_steps.map((s) => {
@@ -61,15 +59,15 @@ export default function Workflows() {
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[11.5px] font-bold text-white">{s.position}</span>
                     <span className="font-semibold text-navy">{s.title}</span>
                     <span className="ml-auto flex items-center gap-1.5">
-                      <Badge tone={s.actor_kind === 'agent' ? 'agent' : 'muted'}>{a ? a.display_name : s.actor_kind === 'agent' ? 'any agent' : 'any person'}</Badge>
-                      {s.requires_approval && <Badge tone="warn">approval · {s.approver_role ?? 'lead'}</Badge>}
+                      <Badge tone={s.actor_kind === 'agent' ? 'agent' : 'muted'}>{a ? (s.actor_kind === 'agent' ? `AI · ${a.display_name}` : a.display_name) : s.actor_kind === 'agent' ? 'any AI agent' : 'any person'}</Badge>
+                      {s.requires_approval && <Badge tone="warn">needs {s.approver_role ?? 'lead'} approval</Badge>}
                     </span>
                   </li>
                 );
               })}
             </ol>
             <div className="mt-3 flex gap-2">
-              <Button disabled={!w.active} onClick={() => setStarting(w)}>Start run</Button>
+              <Button disabled={!w.active} onClick={() => setStarting(w)}>Start</Button>
               {isLeadOrAdmin && (
                 <Button variant="ghost" onClick={async () => {
                   try { await setWorkflowActive(w.id, !w.active); refresh(); } catch (e) { setErr(e); }
@@ -78,11 +76,11 @@ export default function Workflows() {
             </div>
           </Card>
         ))}
-        {(workflows.data ?? []).length === 0 && <Empty>{workflows.loading ? 'Loading…' : 'No workflows yet.'}</Empty>}
+        {(workflows.data ?? []).length === 0 && <Empty>{workflows.loading ? 'Loading…' : 'No processes yet.'}</Empty>}
       </div>
 
-      <Card title="Runs" right="latest 50">
-        {(runs.data ?? []).length === 0 ? <Empty>No runs yet. Start one from a workflow above.</Empty> : (
+      <Card title="Running and recent" right="latest 50">
+        {(runs.data ?? []).length === 0 ? <Empty>Nothing running yet. Press Start on a process above.</Empty> : (
           <div className="flex flex-col divide-y divide-line">
             {(runs.data ?? []).map((r) => (
               <div key={r.id} className="py-2.5">
@@ -106,8 +104,8 @@ export default function Workflows() {
                         <Badge tone={STEP_TONE[st.status]}>{st.status.replace('_', ' ')}</Badge>
                         {st.output && <span className="text-muted">“{st.output}”</span>}
                         <span className="ml-auto flex gap-1.5">
-                          {canComplete && <Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'complete' })}>Mark done</Button>}
-                          {canDecide && <Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'decide' })}>Review</Button>}
+                          {canComplete && <Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'complete' })}>Mark as done</Button>}
+                          {canDecide && <Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'decide' })}>Approve / reject</Button>}
                         </span>
                       </div>
                     );
@@ -159,7 +157,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
   };
 
   return (
-    <Modal open={open} title="New workflow" onClose={onClose}>
+    <Modal open={open} title="New process" onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2 sm:col-span-1"><Label>NAME</Label><Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Lead qualification" /></div>
@@ -173,7 +171,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label>STEPS (IN ORDER)</Label>
+          <Label>STEPS, IN ORDER</Label>
           {steps.map((s, i) => (
             <div key={i} className="rounded-lg border border-line p-2.5">
               <div className="mb-2 flex items-center gap-2">
@@ -183,7 +181,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Select value={s.actor_kind} onChange={(e) => set(i, { actor_kind: e.target.value as StepDraft['actor_kind'], actor_id: '' })}>
-                  <option value="agent">Done by an agent</option>
+                  <option value="agent">Done by an AI agent</option>
                   <option value="person">Done by a person</option>
                 </Select>
                 <Select value={s.actor_id} onChange={(e) => set(i, { actor_id: e.target.value })}>
@@ -208,7 +206,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
           <p className="text-[12px] text-muted">Rule: anything that messages a client or moves money needs a human approval step.</p>
         </div>
         {error !== null && <ErrorBox error={error} />}
-        <Button type="submit" disabled={busy}>Save workflow</Button>
+        <Button type="submit" disabled={busy}>Save process</Button>
       </form>
     </Modal>
   );
@@ -247,7 +245,7 @@ function ActModal({ acting, onClose, onSaved }: {
     } catch (err) { setError(err); }
   };
   return (
-    <Modal open={!!acting} title={acting?.mode === 'decide' ? 'Review step' : 'Mark step done'} onClose={onClose}>
+    <Modal open={!!acting} title={acting?.mode === 'decide' ? 'Approve or reject this step' : 'Mark step done'} onClose={onClose}>
       <div className="flex flex-col gap-3">
         {acting?.step.output && <p className="rounded-lg bg-canvas p-2.5 text-[13.5px]">Output: “{acting.step.output}”</p>}
         <div>
@@ -263,7 +261,7 @@ function ActModal({ acting, onClose, onSaved }: {
         ) : (
           <Button onClick={() => run()}>Done</Button>
         )}
-        <p className="text-[12px] text-muted">Approving or rejecting an agent's step is scored on the Brain's feedback loop.</p>
+        <p className="text-[12px] text-muted">Your decision is recorded and counts towards this agent’s accuracy score.</p>
       </div>
     </Modal>
   );

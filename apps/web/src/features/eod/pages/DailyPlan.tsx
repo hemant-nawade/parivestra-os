@@ -34,7 +34,7 @@ export default function DailyPlan() {
 
   return (
     <div className="space-y-4">
-      <Card title="Plan a task">
+      <Card title="Add a task to today’s plan">
         <div className="grid gap-2.5 sm:grid-cols-2">
           <Field label="Task name" error={fieldErr.title}><Input value={f.title} onChange={(e) => set('title', e.target.value)} /></Field>
           <Field label="Deadline"><Input type="datetime-local" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} /></Field>
@@ -44,16 +44,16 @@ export default function DailyPlan() {
               {(deals.data ?? []).map((d) => <option key={d.id} value={d.id}>{d.client?.name ?? '?'} × {d.vendor?.name ?? '?'}</option>)}
             </select>
           </Field>
-          <Field label="Target metric" error={fieldErr.target_metric}><Input value={f.target_metric} onChange={(e) => set('target_metric', e.target.value)} /></Field>
-          <Field label="Baseline" error={fieldErr.baseline}><Input inputMode="decimal" value={f.baseline} onChange={(e) => set('baseline', e.target.value)} /></Field>
-          <Field label="Expected outcome" error={fieldErr.expected}><Input inputMode="decimal" value={f.expected} onChange={(e) => set('expected', e.target.value)} /></Field>
+          <Field label="What you will measure" error={fieldErr.target_metric}><Input value={f.target_metric} onChange={(e) => set('target_metric', e.target.value)} /></Field>
+          <Field label="Where it is now (number)" error={fieldErr.baseline}><Input inputMode="decimal" value={f.baseline} onChange={(e) => set('baseline', e.target.value)} /></Field>
+          <Field label="What you expect (number)" error={fieldErr.expected}><Input inputMode="decimal" value={f.expected} onChange={(e) => set('expected', e.target.value)} /></Field>
         </div>
         <div className="mt-2.5"><Field label="Description">
           <textarea className={inputCls} rows={2} value={f.description} onChange={(e) => set('description', e.target.value)} /></Field></div>
         {!!err && <div className="mt-3"><ErrorBox error={err} /></div>}
         <Button className="mt-3" onClick={add} disabled={busy}>Add to plan</Button>
       </Card>
-      <Card title="My tasks" right="Status changes happen on the Core task board">
+      <Card title="My tasks" right="move tasks on the Tasks page">
         {tasks.loading ? <Loading what="tasks" /> : tasks.error ? <ErrorBox error={tasks.error} retry={tasks.refetch} /> :
           !tasks.data?.length ? <Empty>No tasks yet. Plan your first task above.</Empty> : (
             <div className="overflow-x-auto"><table className="w-full text-left text-[14px]">

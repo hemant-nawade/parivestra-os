@@ -1,11 +1,12 @@
 import clsx from 'clsx';
+import { niceLabel } from '@/lib/labels';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 
 const field =
-  'w-full rounded-lg border border-line bg-white px-3 py-2 text-[14px] text-navy outline-none focus:border-navy/40';
+  'w-full rounded-lg border border-[#D5DBE5] bg-white px-3 py-2.5 text-[14.5px] text-navy outline-none focus:border-navy/40';
 
 export function Label({ children }: { children: ReactNode }) {
-  return <label className="mb-1 block text-[12px] font-bold tracking-wider text-muted">{children}</label>;
+  return <label className="mb-1 block text-[13px] font-semibold text-[#33415A]">{typeof children === 'string' ? niceLabel(children) : children}</label>;
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
@@ -25,8 +26,8 @@ export function Button({
     <button
       {...props}
       className={clsx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13.5px] font-semibold transition disabled:opacity-50',
-        variant === 'primary' && 'bg-navy text-white hover:bg-navy/90',
+        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2.5 text-[14px] font-semibold transition disabled:opacity-50',
+        variant === 'primary' && 'bg-accent text-white hover:bg-accent/90',
         variant === 'ghost' && 'border border-line bg-white text-navy hover:bg-canvas',
         variant === 'danger' && 'bg-bad/10 text-bad hover:bg-bad/15',
         className
@@ -75,7 +76,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        'inline-block rounded px-1.5 py-[2px] text-[11.5px] font-bold',
+        'inline-block rounded-full px-2 py-[2px] text-[12px] font-semibold',
         tone === 'ok' && 'bg-ok/10 text-ok',
         tone === 'warn' && 'bg-warn/10 text-warn',
         tone === 'bad' && 'bg-bad/10 text-bad',

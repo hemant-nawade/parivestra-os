@@ -26,7 +26,7 @@ export default function EodDashboard() {
 
   return (
     <div className="space-y-4">
-      <Card title={`EOD for ${today}`} right={name}>
+      <Card title={`Today · ${today}`} right={name}>
         <div className="flex items-center gap-3 text-[14.5px]">
           Submission: {d.report ? <Badge tone="ok">submitted</Badge> : <Badge tone="warn">not submitted</Badge>}
           <Link className="ml-auto font-semibold text-accent" to="/eod/submit">{d.report ? 'Submit another version' : 'Submit EOD'}</Link>
@@ -36,16 +36,16 @@ export default function EodDashboard() {
         <Stat label="Planned tasks" value={d.tasks.length} />
         <Stat label="Pending" value={count(PENDING)} />
         <Stat label="Completed" value={count(DONE)} />
-        <Stat label="Open blockers" value={d.blockers.length} sub="Tasks marked blocked are derived from blockers" />
+        <Stat label="Problems" value={d.blockers.length} sub="tasks stuck because of a problem" />
       </div>
-      <Card title="Outstanding blockers" right={<Link to="/eod/blockers">All blockers</Link>}>
-        {d.blockers.length === 0 ? <Empty>No open blockers.</Empty> : (
+      <Card title="Open problems" right={<Link to="/eod/blockers">All problems</Link>}>
+        {d.blockers.length === 0 ? <Empty>No open problems.</Empty> : (
           <ul className="space-y-1.5 text-[14.5px]">
             {d.blockers.map((b) => <li key={b.id}><Badge tone="warn">P{b.priority}</Badge> {b.description}</li>)}
           </ul>
         )}
       </Card>
-      <Card title="Recent EOD submissions" right={<Link to="/eod/history">History</Link>}>
+      <Card title="My recent reports" right={<Link to="/eod/history">Past reports</Link>}>
         {d.recent.length === 0 ? <Empty>Nothing submitted in the last 14 days.</Empty> : (
           <ul className="divide-y divide-line text-[14.5px]">
             {d.recent.slice(0, 7).map((r) => (

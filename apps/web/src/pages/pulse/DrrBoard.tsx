@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useMemo, useState } from 'react';
 import { Badge, Select } from '@/components/form';
 import { Card, Empty, ErrorBox, Stat } from '@/components/ui';
@@ -6,6 +7,7 @@ import { fetchDrrBoard, type DrrColour } from '@/lib/pulse';
 import { inr, pct } from '@/lib/format';
 import type { Track } from '@/lib/core';
 
+const COLOUR_WORD: Record<DrrColour, string> = { green: 'On track', amber: 'Almost there', red: 'Behind', none: 'No target set' };
 const COLOUR_TONE: Record<DrrColour, 'ok' | 'warn' | 'bad' | 'muted'> = { green: 'ok', amber: 'warn', red: 'bad', none: 'muted' };
 
 export default function DrrBoard() {
@@ -24,35 +26,35 @@ export default function DrrBoard() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Pulse · DRR Board</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">Current-month revenue pace against each live deal's monthly target.</p>
+        <PageTitle to="/pulse" />
       </div>
       {board.error !== null && <ErrorBox error={board.error} />}
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-        <Stat label="TOTAL MONTHLY TARGET" value={inr(target)} />
-        <Stat label="CONFIRMED REVENUE" value={inr(confirmed)} sub={`${all.length} live deals`} />
-        <Stat label="ACHIEVED OF MONTH TARGET" value={pct(overall)} tone={overall >= 1 ? 'ok' : overall >= 0.8 ? 'warn' : 'bad'} />
-        <Stat label="RED DEALS" value={String(redCount)} tone={redCount ? 'bad' : 'ok'} />
+        <Stat label="Target this month" value={inr(target)} />
+        <Stat label="Confirmed so far" value={inr(confirmed)} sub={`across ${all.length} running deals`} />
+        <Stat label="Target reached" value={pct(overall)} tone={overall >= 1 ? 'ok' : overall >= 0.8 ? 'warn' : 'bad'} />
+        <Stat label="Deals behind" value={String(redCount)} tone={redCount ? 'bad' : 'ok'} />
       </div>
-      <Card title="Deal performance" right={<div className="flex gap-2">
+      <Card title="All running deals" right={<div className="flex gap-2">
         <Select value={track} onChange={(e) => setTrack(e.target.value as typeof track)} className="!w-28 !py-1">
-          <option value="all">All tracks</option><option value="core">Core</option><option value="games">Games</option><option value="media">Media</option>
+          <option value="all">All types</option><option value="core">Core</option><option value="games">Games</option><option value="media">Media</option>
         </Select>
         <Select value={colour} onChange={(e) => setColour(e.target.value as typeof colour)} className="!w-28 !py-1">
-          <option value="all">All colours</option><option value="green">Green</option><option value="amber">Amber</option><option value="red">Red</option><option value="none">No target</option>
+          <option value="all">All deals</option><option value="red">Behind</option><option value="amber">Almost there</option><option value="green">On track</option><option value="none">No target set</option>
         </Select>
       </div>}>
-        {board.loading && !board.data ? <Empty>Loading deal performance…</Empty> : rows.length === 0 ? <Empty>No live deals match these filters. Add a target to a live deal to start tracking.</Empty> : (
+        {board.loading && !board.data ? <Empty>Loading deal performance…</Empty> : rows.length === 0 ? <Empty>No deals match. Set a monthly target for a deal to start tracking.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] border-collapse">
-              <thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                <th className="pb-2 pr-3">BRAND × PARTNER</th><th className="pb-2 pr-3">OWNER</th><th className="pb-2 pr-3">TARGET</th><th className="pb-2 pr-3">DAILY TARGET</th><th className="pb-2 pr-3">DRR</th><th className="pb-2 pr-3">PACE</th><th className="pb-2 pr-3">GAP</th><th className="pb-2 pr-3">REQUIRED DRR</th><th className="pb-2">PROJECTION</th>
+              <thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                <th className="pb-2 pr-3">Deal</th><th className="pb-2 pr-3">Owner</th><th className="pb-2 pr-3">Status</th><th className="pb-2 pr-3">Month target</th><th className="pb-2 pr-3">Should earn per day</th><th className="pb-2 pr-3">Earning per day</th><th className="pb-2 pr-3">Still to earn</th><th className="pb-2 pr-3">Needed per day now</th><th className="pb-2">Month-end estimate</th>
               </tr></thead>
               <tbody className="text-[13px] text-[#40506B]">
                 {rows.map((r) => <tr key={r.deal_id} className="border-b border-line/60 last:border-0">
                   <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[11px] text-muted">{r.track}</div></td>
-                  <td className="py-2.5 pr-3">{r.owner_name}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.monthly_target)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.daily_target)}</td><td className="py-2.5 pr-3 tabular-nums font-semibold">{inr(r.drr)}</td>
-                  <td className="py-2.5 pr-3"><Badge tone={COLOUR_TONE[r.colour]}>{r.colour === 'none' ? 'no target yet' : `${pct(r.pct_achieved)} · ${r.colour}`}</Badge></td>
+                  <td className="py-2.5 pr-3">{r.owner_name}</td>
+                  <td className="py-2.5 pr-3"><Badge tone={COLOUR_TONE[r.colour]}>{COLOUR_WORD[r.colour]}{r.colour !== 'none' && ` · ${pct(r.pct_achieved)}`}</Badge></td>
+                  <td className="py-2.5 pr-3 tabular-nums">{inr(r.monthly_target)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.daily_target)}</td><td className="py-2.5 pr-3 tabular-nums font-semibold">{inr(r.drr)}</td>
                   <td className="py-2.5 pr-3 tabular-nums">{inr(r.gap)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.required_drr)}</td><td className="py-2.5 tabular-nums">{inr(r.projection)}</td>
                 </tr>)}
               </tbody>
@@ -60,7 +62,7 @@ export default function DrrBoard() {
           </div>
         )}
       </Card>
-      <p className="text-[11.5px] text-muted">DRR = confirmed revenue ÷ working days passed. Pace compares DRR with the monthly target's daily run rate. Pending reports are excluded until Finance/Lead/Admin confirms them.</p>
+      <p className="text-[11.5px] text-muted">How it works: “Earning per day” = money confirmed so far ÷ working days passed (Mon–Sat). On track = 100% or more of target pace, Almost there = 80–99%, Behind = below 80%. Money not yet checked by finance is not counted. (Team term: DRR = daily run rate.)</p>
     </div>
   );
 }

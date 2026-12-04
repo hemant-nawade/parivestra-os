@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useState, type FormEvent } from 'react';
 import { ActorChip, Card, Empty, ErrorBox } from '@/components/ui';
 import { Badge, Button, Input, Label, Modal, Select } from '@/components/form';
@@ -6,10 +7,10 @@ import { createAgent, fetchActors, fetchAgents, fetchProfiles, setAgentKilled, s
 import { useQuery } from '@/lib/useQuery';
 
 const AUTONOMY_HINT: Record<AgentRow['autonomy'], string> = {
-  L0: 'observe',
-  L1: 'suggest',
-  L2: 'act with approval',
-  L3: 'act alone within limits',
+  L0: 'only watches',
+  L1: 'suggests ideas',
+  L2: 'acts after a person says yes',
+  L3: 'acts alone within limits',
 };
 
 export default function People() {
@@ -29,27 +30,24 @@ export default function People() {
     <div className="flex flex-col gap-3.5">
       <div className="flex items-end">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">People & agents</h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Actors: anyone who does work. Tasks, credit and feedback scores attach to them.
-          </p>
+          <PageTitle to="/people" />
         </div>
         {isLeadOrAdmin && (
           <Button className="ml-auto" onClick={() => setAgentOpen(true)}>
-            + Agent
+            + AI agent
           </Button>
         )}
       </div>
 
       {err !== null && <ErrorBox error={err} />}
 
-      <Card title="People with a login" right={isAdmin ? 'admin can change roles' : undefined}>
+      <Card title="Team members" right={isAdmin ? 'admin can change roles' : undefined}>
         <table className="w-full border-collapse">
           <thead>
-            <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-              <th className="pb-2 pr-2">NAME</th>
-              <th className="pb-2 pr-2">EMAIL</th>
-              <th className="pb-2">ROLE</th>
+            <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+              <th className="pb-2 pr-2">Name</th>
+              <th className="pb-2 pr-2">Email</th>
+              <th className="pb-2">Role</th>
             </tr>
           </thead>
           <tbody className="text-[13px] text-[#40506B]">
@@ -74,7 +72,7 @@ export default function People() {
                       }}
                       className="rounded border border-line bg-white px-1.5 py-0.5 text-[12.5px]"
                     >
-                      <option value="member">member (account owner)</option>
+                      <option value="member">member</option>
                       <option value="lead">lead</option>
                       <option value="finance">finance</option>
                       <option value="admin">admin</option>
@@ -90,7 +88,7 @@ export default function People() {
       </Card>
 
       {offline.length > 0 && (
-        <Card title="People without a login" right="from the sheet / demo data">
+        <Card title="People without an account yet">
           <div className="flex flex-wrap gap-4">
             {offline.map((a) => (
               <ActorChip key={a.id} name={a.display_name} kind="person" />
@@ -99,19 +97,19 @@ export default function People() {
         </Card>
       )}
 
-      <Card title="Agents" right="job card · autonomy · kill switch">
+      <Card title="AI agents" right="what each agent does, how much freedom it has, and an off switch">
         {(agents.data ?? []).length === 0 ? (
-          <Empty>Koi agent nahi. "+ Agent" se pehla agent banao.</Empty>
+          <Empty>Koi agent nahi. "+ AI agent" se pehla agent banao.</Empty>
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                <th className="pb-2 pr-2">AGENT</th>
-                <th className="pb-2 pr-2">CODE</th>
-                <th className="pb-2 pr-2">JOB</th>
-                <th className="pb-2 pr-2">AUTONOMY</th>
-                <th className="pb-2 pr-2">OWNER</th>
-                <th className="pb-2 text-right">STATUS</th>
+              <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                <th className="pb-2 pr-2">Agent</th>
+                <th className="pb-2 pr-2">ID</th>
+                <th className="pb-2 pr-2">What it does</th>
+                <th className="pb-2 pr-2">Freedom level</th>
+                <th className="pb-2 pr-2">Owner</th>
+                <th className="pb-2 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="text-[13px] text-[#40506B]">
@@ -141,10 +139,10 @@ export default function People() {
                           }
                         }}
                       >
-                        {g.killed ? 'Turn on' : 'Kill switch'}
+                        {g.killed ? 'Turn on' : 'Switch off'}
                       </Button>
                     ) : (
-                      <Badge tone={g.killed ? 'bad' : 'ok'}>{g.killed ? 'off' : 'on'}</Badge>
+                      <Badge tone={g.killed ? 'bad' : 'ok'}>{g.killed ? 'Off' : 'On'}</Badge>
                     )}
                   </td>
                 </tr>
@@ -153,7 +151,7 @@ export default function People() {
           </table>
         )}
         <p className="mt-3 text-[12px] text-muted">
-          Put agents and people into processes in <a href="/workflows" className="font-semibold text-navy underline">Workflows</a>.
+          Put AI agents and people into step-by-step <a href="/workflows" className="font-semibold text-navy underline">Processes</a>.
         </p>
       </Card>
 
@@ -209,31 +207,31 @@ function AgentModal({
   };
 
   return (
-    <Modal open={open} title="Add agent" onClose={onClose}>
+    <Modal open={open} title="Add an AI agent" onClose={onClose}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-3">
         <div>
           <Label>NAME</Label>
           <Input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Gap agent" />
         </div>
         <div>
-          <Label>CODE</Label>
+          <Label>ID</Label>
           <Input value={code} onChange={(e) => setCode(e.target.value)} required placeholder="AG-GAP-02" />
         </div>
         <div className="col-span-2">
-          <Label>JOB</Label>
+          <Label>WHAT IT DOES</Label>
           <Input value={job} onChange={(e) => setJob(e.target.value)} required placeholder="What this agent does" />
         </div>
         <div>
-          <Label>METRIC IT MUST MOVE</Label>
+          <Label>WHAT NUMBER IT SHOULD IMPROVE</Label>
           <Input value={metric} onChange={(e) => setMetric(e.target.value)} placeholder="pairs_on_target" />
         </div>
         <div>
-          <Label>AUTONOMY</Label>
+          <Label>FREEDOM LEVEL</Label>
           <Select value={autonomy} onChange={(e) => setAutonomy(e.target.value as AgentRow['autonomy'])}>
-            <option value="L0">L0 · observe</option>
-            <option value="L1">L1 · suggest</option>
-            <option value="L2">L2 · act with approval</option>
-            {isAdmin && <option value="L3">L3 · act alone within limits</option>}
+            <option value="L0">L0 · only watches</option>
+            <option value="L1">L1 · suggests ideas</option>
+            <option value="L2">L2 · acts after a person says yes</option>
+            {isAdmin && <option value="L3">L3 · acts alone within limits</option>}
           </Select>
         </div>
         {error !== null && (

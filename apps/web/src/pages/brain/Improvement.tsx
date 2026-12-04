@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/core/auth';
@@ -30,26 +31,22 @@ export default function Improvement() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Improvement</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">
-          Score se seekh nikalti hai, lead approve karta hai, phir wo seekh agle run ke context
-          mein jaati hai.
-        </p>
+        <PageTitle to="/brain/improvement" />
       </div>
 
-      <Card title="Accuracy by actor" right="last 30 days vs previous 30">
+      <Card title="Who is getting better" right="last 30 days compared with the 30 before">
         {(perf.data ?? []).length === 0 ? (
           <Empty>Abhi koi scored run nahi hai.</Empty>
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                <th className="pb-2 pr-2">ACTOR</th>
-                <th className="pb-2 pr-2">KIND</th>
-                <th className="pb-2 pr-2">METRIC</th>
-                <th className="pb-2 pr-2 text-right">RUNS</th>
-                <th className="pb-2 pr-2 text-right">ACCURACY</th>
-                <th className="pb-2 text-right">CHANGE</th>
+              <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                <th className="pb-2 pr-2">Who</th>
+                <th className="pb-2 pr-2">Person / AI</th>
+                <th className="pb-2 pr-2">Metric</th>
+                <th className="pb-2 pr-2 text-right">Runs</th>
+                <th className="pb-2 pr-2 text-right">Accuracy</th>
+                <th className="pb-2 text-right">Change</th>
               </tr>
             </thead>
             <tbody className="text-[13px] text-[#40506B]">
@@ -80,8 +77,8 @@ export default function Improvement() {
 
       {err !== null && <ErrorBox error={err} />}
       <Card
-        title="Suggested notes"
-        right="drafted from the scores · a lead approves before these reach any run"
+        title="Lessons the system suggests"
+        right="a lead approves before a lesson is used"
       >
         {drafts.length === 0 ? (
           <Empty>Koi consistent bias nahi mila. Isi liye koi draft nahi hai.</Empty>
@@ -117,7 +114,7 @@ export default function Improvement() {
                       else { setDismissed((x) => [...x, `${d.actorId}:${d.metric}`]); notes.refetch(); }
                     }}
                   >
-                    Approve as note
+                    Approve lesson
                   </button>
                   <button
                     type="button"
@@ -133,7 +130,7 @@ export default function Improvement() {
         )}
       </Card>
 
-      <Card title="Active notes" right="these are injected into future runs">
+      <Card title="Lessons in use" right="given automatically to the next task">
         {(notes.data ?? []).length === 0 ? (
           <Empty>Abhi koi active note nahi.</Empty>
         ) : (

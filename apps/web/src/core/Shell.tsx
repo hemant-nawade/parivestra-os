@@ -1,39 +1,33 @@
-import PageHelp from './PageHelp';
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/core/auth';
-import { MODULES } from '@/core/modules';
+import { NAV, COMING } from '@/core/nav';
+import type { LucideIcon } from 'lucide-react';
 
-const ICONS: Record<string, string> = {
-  '/overview': '🏠', '/tasks': '✅', '/deals': '🤝', '/people': '👥',
-  '/brain/feedback': '🎯', '/brain/improvement': '📈', '/brain/insights': '💡', '/brain/entities': '🗂️',
-  '/pulse': '🚦', '/pulse/entries': '🧾', '/pulse/targets': '🎯',
-  '/eod': '📝', '/workflows': '🔀', '/dsp': '📣',
-};
-
-function Item({ to, children, dim }: { to: string; children: ReactNode; dim?: boolean }) {
+function Item({ to, label, icon: Icon, dim }: { to: string; label: string; icon: LucideIcon; dim?: boolean }) {
   return (
     <NavLink
       to={to}
-      end={to === '/eod' ? false : undefined}
+      end={to === '/pulse' || to === '/overview'}
       className={({ isActive }) =>
         clsx(
-          'flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] font-medium lg:py-2',
-          isActive ? 'bg-navy text-white' : dim ? 'text-muted hover:bg-canvas' : 'text-[#40506B] hover:bg-canvas'
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-[14.5px] font-medium transition',
+          isActive ? 'bg-accent/10 font-semibold text-accent' : dim ? 'text-muted hover:bg-canvas' : 'text-[#33415A] hover:bg-canvas'
         )
       }
     >
-      {ICONS[to] && <span className="w-5 text-center text-[15px]">{ICONS[to]}</span>}
-      {children}
+      <Icon size={18} strokeWidth={2} className="shrink-0" />
+      <span className="truncate">{label}</span>
+      {dim && <span className="ml-auto rounded bg-warn/10 px-1.5 py-[1px] text-[11px] font-semibold text-warn">Soon</span>}
     </NavLink>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mb-4">
-      <div className="mb-1.5 px-2.5 text-[11px] font-bold tracking-[0.12em] text-muted">{title}</div>
+    <div className="mb-3">
+      <div className="mb-1 px-3 text-[12px] font-semibold text-muted">{title}</div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </div>
   );
@@ -56,41 +50,20 @@ export default function Shell({ children }: { children: ReactNode }) {
   const { profile, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const live = MODULES.filter((m) => m.status === 'live');
-  const coming = MODULES.filter((m) => m.status === 'coming');
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
   const nav = (
     <>
       <nav className="flex-1 overflow-y-auto">
-        <Section title="CORE">
-          <Item to="/overview">Overview</Item>
-          <Item to="/tasks">Task board</Item>
-          <Item to="/deals">Deals & parties</Item>
-          <Item to="/people">People & agents</Item>
-        </Section>
-
-        {live.map((m) => (
-          <Section key={m.key} title={m.name.toUpperCase()}>
-            {m.links.map((l) => (
-              <Item key={l.to} to={l.to}>
-                {l.label}
-              </Item>
-            ))}
+        {NAV.map((g) => (
+          <Section key={g.title} title={g.title}>
+            {g.pages.map((p) => <Item key={p.to} to={p.to} label={p.label} icon={p.icon} />)}
           </Section>
         ))}
-
-        {coming.length > 0 && (
-          <Section title="COMING IN V1">
-            {coming.map((m) => (
-              <Item key={m.key} to={`/module/${m.key}`} dim>
-                <span className="h-1.5 w-1.5 rounded-full bg-warn" />
-                {m.name}
-              </Item>
-            ))}
-          </Section>
-        )}
+        <Section title="Coming soon">
+          {COMING.map((p) => <Item key={p.to} to={p.to} label={p.label} icon={p.icon} dim />)}
+        </Section>
       </nav>
 
       <div className="mt-3 border-t border-line px-2 pt-3">
@@ -143,7 +116,6 @@ export default function Shell({ children }: { children: ReactNode }) {
 
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-5">
         <div className="mx-auto max-w-[1300px]">
-          <PageHelp />
           {children}
         </div>
       </main>

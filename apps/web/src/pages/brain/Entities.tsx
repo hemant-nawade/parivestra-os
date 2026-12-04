@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useState } from 'react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { fetchEntities, fetchEntityFacts } from '@/lib/brain';
@@ -21,10 +22,7 @@ export default function Entities() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Entity cards</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">
-          Har brand, partner, network aur person ka live card. Har fact apne source ke saath.
-        </p>
+        <PageTitle to="/brain/entities" />
       </div>
 
       <input
@@ -35,7 +33,7 @@ export default function Entities() {
       />
 
       <div className="flex gap-3.5">
-        <Card className="w-[340px] shrink-0" title="Cards" right={`${rows.length}`}>
+        <Card className="w-[340px] shrink-0" title="Profiles" right={`${rows.length}`}>
           {rows.length === 0 ? (
             <Empty>Koi card nahi mila.</Empty>
           ) : (

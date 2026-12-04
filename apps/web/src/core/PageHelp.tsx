@@ -9,75 +9,24 @@ interface Help {
 }
 
 const HELP: [string, Help][] = [
-  ['/overview', {
-    what: 'Your home screen. See the whole company at a glance: live deals, open work, accuracy and today’s alerts.',
-    steps: ['Read the 5 numbers at the top', 'Check “Today from the Brain” for risks and opportunities', 'Click any module box at the bottom to open it'],
-  }],
-  ['/tasks', {
-    what: 'All work in one place. People and AI agents pick up tasks here.',
-    steps: ['Use “Everyone / Mine / Agents” to filter', 'Use the small dropdown on a card to move it to In progress or Done'],
-    terms: [['P1', 'most urgent'], ['⚙', 'task done by an AI agent']],
-  }],
-  ['/deals', {
-    what: 'Every deal is one brand (who pays) and one partner (who delivers). All other tools are linked to these deals.',
-    steps: ['Click “+ Party” to add a new brand or partner', 'Click “+ Deal” to connect a brand with a partner', 'Use the filters to see Core, Games or Media deals'],
-    terms: [['Track', 'Core, Games or Media'], ['PATE code', 'client code from the PATE Portal']],
-  }],
-  ['/people', {
-    what: 'Everyone who does work: people with a login and AI agents.',
-    steps: ['Admin can change a person’s role from the dropdown', 'Click “+ Agent” to add a new AI agent', 'Click “Kill switch” to stop an agent at once'],
-    terms: [['L0', 'only watches'], ['L1', 'suggests'], ['L2', 'acts after a human says yes'], ['L3', 'acts alone within limits']],
-  }],
-  ['/pulse/entries', {
-    what: 'Every rupee earned, with proof. Entries are never edited, so the record stays clean.',
-    steps: ['Click “+ Report revenue”, pick the deal, enter the amount and attach proof', 'Finance or a lead clicks Confirm or Reject', 'To fix a mistake, click Adjust and add a correction'],
-    terms: [['Rule', 'you cannot confirm revenue you reported yourself']],
-  }],
-  ['/pulse/targets', {
-    what: 'Set one revenue target per deal per month. The DRR board uses it.',
-    steps: ['Pick the month at the top right', 'Choose a deal, type the target, click “Save target”'],
-  }],
-  ['/pulse', {
-    what: 'Is each deal on track for this month? Green is on track, amber is close, red needs action.',
-    steps: ['Look at “Red deals” first', 'Use the colour filter to see only red deals'],
-    terms: [['DRR', 'revenue earned per working day'], ['Required DRR', 'what we need per day from now to hit target'], ['Gap', 'amount still left to hit target']],
-  }],
-  ['/eod/plan', {
-    what: 'Plan your tasks in the morning: what you will do and what result you expect.',
-    steps: ['Type the task name and deadline', 'Add the number you expect (expected outcome)', 'Click “Add to plan”'],
-  }],
-  ['/eod/submit', {
-    what: 'Write what you did today in your own words. AI turns it into a standard report.',
-    steps: ['Type your day in plain words, with numbers and where they came from', 'Click “Process with AI”, check the result, fix anything wrong', 'Click “Confirm and submit”. No AI? Click “Save without AI”'],
-  }],
-  ['/eod/blockers', { what: 'Anything stopping your work. Your lead sees it.', steps: ['Describe the blocker and pick a priority', 'Click Resolve when it is fixed'] }],
-  ['/eod/leave', { what: 'Ask for leave. Your lead approves or rejects it here.', steps: ['Pick the type and dates', 'Click “Request leave”'] }],
-  ['/eod/history', { what: 'Past EOD reports, with what the AI read and what the person corrected.', steps: ['Pick a date range', 'Click a report to open it'] }],
-  ['/eod', {
-    what: 'Your day: tasks planned, done, pending and blockers.',
-    steps: ['Morning: open “Daily plan”', 'Evening: open “Submit EOD”'],
-  }],
-  ['/workflows', {
-    what: 'Break a process into steps. Each step is done by an AI agent or a person, with approval where needed.',
-    steps: ['Click “Start run” on a workflow', 'In “Runs”, click Review to approve or reject a step', 'Click “+ Workflow” to build a new one'],
-    terms: [['Rule', 'anything that messages a client or moves money needs a human approval']],
-  }],
-  ['/brain/feedback', {
-    what: 'For every task: what we expected vs what actually happened. This builds a score for people and agents.',
-    steps: ['Check “Average accuracy” at the top', 'In the table, “Over” means the estimate was too high'],
-  }],
-  ['/brain/improvement', {
-    what: 'The system finds repeated mistakes and turns them into notes that guide the next task.',
-    steps: ['See who is improving in “Accuracy by actor”', '“Active notes” are used automatically in future work'],
-  }],
-  ['/brain/insights', { what: 'Things the system noticed, each with proof and a rupee value.', steps: ['Red = risk, green = opportunity'] }],
-  ['/brain/entities', { what: 'A profile card for every brand, partner and person, with the source of each fact.', steps: ['Search a name', 'Click a card to see its facts'] }],
-  ['/dsp', {
-    what: 'A separate flow for media. Which channels suit which industry, and which new brands we should approach.',
-    steps: ['Media mapping: save which channels fit an industry', 'Opportunity mapping: click a brand under “Related-industry gaps”, then “→ Task”', 'Campaigns & ROAS: add a campaign and update its numbers'],
-    terms: [['ROAS', 'revenue ÷ ad spend (3x or more is good)']],
-  }],
-  ['/module', { what: 'This module is coming soon. Below is what it will do.', steps: [] }],
+  ['/tasks', { what: '', steps: ['Pick “My tasks” at the top to see only your work', 'Use the small menu on a task to move it to In progress or Done'], terms: [['AI ·', 'the task is done by an AI agent'], ['P1', 'most urgent']] }],
+  ['/deals', { what: '', steps: ['Click “+ Company” to add a brand or partner', 'Click “+ New deal” to join a brand with a partner'], terms: [['Area', 'Core, Games or Media'], ['PATE code', 'the client code used in the PATE Portal']] }],
+  ['/people', { what: '', steps: ['An admin can change someone’s role from the menu next to their name', 'Click “+ AI agent” to add a new AI helper', 'Click “Switch off” to stop an AI agent at once'], terms: [['member', 'does own work'], ['lead', 'approves and sets targets'], ['finance', 'checks money'], ['admin', 'can do everything']] }],
+  ['/pulse/entries', { what: '', steps: ['Click “+ Add money received”, pick the deal, enter the amount and attach proof', 'Finance or a lead presses Confirm or Reject', 'Made a mistake? Press “Fix mistake” and add a correction'], terms: [['Rule', 'the person who adds an amount cannot confirm it']] }],
+  ['/pulse/targets', { what: '', steps: ['Pick the month', 'Choose a deal, type the target and press “Save target”'] }],
+  ['/pulse', { what: '', steps: ['Look at “Deals behind” first', 'Pick “Behind” in the filter to see only those deals'] }],
+  ['/eod/plan', { what: '', steps: ['Write the task and the deadline', 'Write the number you expect to reach', 'Press “Add to plan”'] }],
+  ['/eod/submit', { what: '', steps: ['Write your day in normal words, with numbers', 'Press “Check with AI”, then fix anything wrong', 'Press “Confirm and submit”. AI not working? Press “Save as it is”'] }],
+  ['/eod/blockers', { what: '', steps: ['Write what is stopping your work and how urgent it is', 'Press “Mark fixed” when it is solved'] }],
+  ['/eod/leave', { what: '', steps: ['Choose the type and dates', 'Press “Request leave”. Your lead approves it here'] }],
+  ['/eod/history', { what: '', steps: ['Choose the dates', 'Click a report to open it'] }],
+  ['/eod', { what: '', steps: ['Morning: open “1. Plan my day”', 'Evening: open “2. Report my day”'] }],
+  ['/workflows', { what: '', steps: ['Press “Start” on a process and say what it is for', 'When a step needs you, press “Approve / reject”', 'Press “+ New process” to build your own'], terms: [['Rule', 'anything that messages a client or moves money needs a person to approve']] }],
+  ['/brain/feedback', { what: '', steps: ['Check “Average accuracy” at the top', '“Guess was over” means we expected more than we got'] }],
+  ['/brain/improvement', { what: '', steps: ['See who is improving in the first table', 'A lead presses “Approve lesson” to start using a suggested lesson'] }],
+  ['/brain/insights', { what: '', steps: ['Red means risk, green means opportunity', 'Every alert shows the proof it is based on'] }],
+  ['/brain/entities', { what: '', steps: ['Type a name in the search box', 'Click a profile to see its facts'] }],
+  ['/dsp', { what: '', steps: ['Tab 1: save which ad channels suit an industry', 'Tab 2: click a missing brand, then “Make a task”', 'Tab 3: add an ad campaign and update its numbers'], terms: [['Return', 'money earned for every ₹1 spent on ads (3x or more is good)']] }],
 ];
 
 function helpFor(path: string) {
@@ -100,7 +49,7 @@ export default function PageHelp() {
 
   if (hidden.includes(pathname)) {
     return (
-      <div className="mb-3 flex justify-end">
+      <div className="flex">
         <button onClick={() => setHidden(hidden.filter((p) => p !== pathname))}
           className="rounded-full border border-line bg-white px-3 py-1 text-[13px] font-semibold text-agent hover:bg-agent/5">
           ? How to use this page
@@ -110,11 +59,11 @@ export default function PageHelp() {
   }
 
   return (
-    <div className="mb-4 rounded-xl border border-agent/20 bg-agent/5 p-4">
+    <div className="rounded-2xl border border-agent/15 bg-agent/[0.04] px-4 py-3">
       <div className="flex items-start gap-3">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-agent text-[14px] font-bold text-white">?</span>
         <div className="min-w-0 flex-1">
-          <p className="text-[14.5px] font-semibold leading-snug text-navy">{help.what}</p>
+          <p className="text-[14.5px] font-semibold leading-snug text-navy">How to use this page</p>
           {help.steps.length > 0 && (
             <ol className="mt-2 flex flex-col gap-1">
               {help.steps.map((s, i) => (
@@ -136,7 +85,7 @@ export default function PageHelp() {
         </div>
         <button onClick={() => setHidden([...hidden, pathname])}
           className="shrink-0 rounded-lg px-2 py-1 text-[13px] font-semibold text-agent hover:bg-agent/10">
-          Got it
+          Hide
         </button>
       </div>
     </div>

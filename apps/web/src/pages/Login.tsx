@@ -44,7 +44,7 @@ export default function Login() {
           <span className="h-[30px] w-[30px] rounded-lg bg-accent" />
           <div>
             <div className="text-[17px] font-bold tracking-tight text-navy">Parivestra OS</div>
-            <div className="text-[12.5px] text-muted">People and agents moving revenue to target</div>
+            <div className="text-[12.5px] text-muted">Sign in to your work tools</div>
           </div>
         </div>
 

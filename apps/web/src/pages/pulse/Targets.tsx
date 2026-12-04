@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Select } from '@/components/form';
 import { Card, Empty, ErrorBox } from '@/components/ui';
@@ -31,18 +32,18 @@ export default function Targets() {
   }
 
   return <div className="flex flex-col gap-3.5">
-    <div><h1 className="text-xl font-bold tracking-tight">Pulse · Monthly targets</h1><p className="mt-0.5 text-[13.5px] text-muted">Set one monthly revenue target for each live deal.</p></div>
+    <div><PageTitle to="/pulse/targets" /></div>
     {error !== null && <ErrorBox error={error} />}
-    <Card title="Target period" right={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="!w-40 !py-1" />}>
+    <Card title="Set a target" right={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="!w-40 !py-1" />}>
       {isLeadOrAdmin ? <form onSubmit={save} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
-        <div><Label>LIVE DEAL</Label><Select value={dealId} onChange={(e) => setDealId(e.target.value)} required><option value="">Select deal</option>{liveDeals.map((d) => <option key={d.id} value={d.id}>{partyNames.get(d.brand_id) ?? 'Brand'} × {partyNames.get(d.partner_id) ?? 'Partner'}</option>)}</Select></div>
+        <div><Label>DEAL</Label><Select value={dealId} onChange={(e) => setDealId(e.target.value)} required><option value="">Select deal</option>{liveDeals.map((d) => <option key={d.id} value={d.id}>{partyNames.get(d.brand_id) ?? 'Brand'} × {partyNames.get(d.partner_id) ?? 'Partner'}</option>)}</Select></div>
         <div><Label>MONTHLY TARGET (₹)</Label><Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="e.g. 500000" /></div>
         <Button type="submit" disabled={busy || !dealId || !amount || Number(amount) <= 0}>{busy ? 'Saving…' : 'Save target'}</Button>
       </form> : <p className="text-[13.5px] text-muted">Only a lead or admin can create or update monthly targets.</p>}
     </Card>
-    <Card title="Saved targets" right={`${targets.data?.length ?? 0} deals`}>
+    <Card title="Targets for this month" right={`${targets.data?.length ?? 0} deals`}>
       {targets.error !== null && <ErrorBox error={targets.error} />}
-      {targets.loading && !targets.data ? <Empty>Loading targets…</Empty> : (targets.data ?? []).length === 0 ? <Empty>No targets set for this month.</Empty> : <div className="overflow-x-auto"><table className="w-full border-collapse"><thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted"><th className="pb-2">DEAL</th><th className="pb-2">TARGET</th><th className="pb-2">SET BY</th><th className="pb-2">UPDATED</th></tr></thead><tbody className="text-[13px] text-[#40506B]">{(targets.data ?? []).map((t) => { const d = liveDeals.find((x) => x.id === t.deal_id); return <tr key={t.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 font-semibold text-navy">{d ? `${partyNames.get(d.brand_id) ?? 'Brand'} × ${partyNames.get(d.partner_id) ?? 'Partner'}` : 'Deal'}</td><td className="py-2.5">{inr(Number(t.amount))}</td><td className="py-2.5">{actorName(t.set_by)}</td><td className="py-2.5">{new Date(t.created_at).toLocaleDateString()}</td></tr>; })}</tbody></table></div>}
+      {targets.loading && !targets.data ? <Empty>Loading targets…</Empty> : (targets.data ?? []).length === 0 ? <Empty>No targets set for this month.</Empty> : <div className="overflow-x-auto"><table className="w-full border-collapse"><thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted"><th className="pb-2">Deal</th><th className="pb-2">Target</th><th className="pb-2">Set by</th><th className="pb-2">Updated</th></tr></thead><tbody className="text-[13px] text-[#40506B]">{(targets.data ?? []).map((t) => { const d = liveDeals.find((x) => x.id === t.deal_id); return <tr key={t.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 font-semibold text-navy">{d ? `${partyNames.get(d.brand_id) ?? 'Brand'} × ${partyNames.get(d.partner_id) ?? 'Partner'}` : 'Deal'}</td><td className="py-2.5">{inr(Number(t.amount))}</td><td className="py-2.5">{actorName(t.set_by)}</td><td className="py-2.5">{new Date(t.created_at).toLocaleDateString()}</td></tr>; })}</tbody></table></div>}
     </Card>
   </div>;
 }

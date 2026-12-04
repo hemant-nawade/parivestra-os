@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { AccuracyPill, ActorChip, Card, DirectionTag, Empty, ErrorBox, Stat } from '@/components/ui';
 import { fetchOpenExpectations, fetchScoredRuns } from '@/lib/feedback';
 import { metricValue, sinceLabel } from '@/lib/format';
@@ -17,28 +18,25 @@ export default function FeedbackLoop() {
   return (
     <div className="flex flex-col gap-3.5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Feedback loop</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">
-          Har kaam pe jo socha tha vs jo hua. Score database mein banta hai, yahan sirf dikhta hai.
-        </p>
+        <PageTitle to="/brain/feedback" />
       </div>
 
       <div className="flex gap-3">
-        <Stat label="SCORED RUNS" value={String(scored)} sub="last 40" />
+        <Stat label="Tasks scored" value={String(scored)} sub="last 40" />
         <Stat
-          label="AVERAGE ACCURACY"
+          label="Average accuracy"
           value={scored ? `${Math.round(avg * 100)}%` : '—'}
           sub={avg >= 0.8 ? 'on target' : 'needs attention'}
           tone={avg >= 0.8 ? 'ok' : 'warn'}
         />
         <Stat
-          label="OFF TARGET"
+          label="Way off"
           value={String(offTarget)}
           sub="accuracy below 50%"
           tone={offTarget ? 'bad' : 'ok'}
         />
         <Stat
-          label="AWAITING OUTCOME"
+          label="Waiting for result"
           value={String(open.data?.length ?? 0)}
           sub="expectation registered, result pending"
         />
@@ -55,15 +53,15 @@ export default function FeedbackLoop() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                  <th className="pb-2 pr-2">WHO</th>
-                  <th className="pb-2 pr-2">SUBJECT</th>
-                  <th className="pb-2 pr-2">METRIC</th>
-                  <th className="pb-2 pr-2 text-right">EXPECTED</th>
-                  <th className="pb-2 pr-2 text-right">ACTUAL</th>
-                  <th className="pb-2 pr-2">DIRECTION</th>
-                  <th className="pb-2 pr-2 text-right">ACCURACY</th>
-                  <th className="pb-2 text-right">WHEN</th>
+                <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                  <th className="pb-2 pr-2">Who</th>
+                  <th className="pb-2 pr-2">About</th>
+                  <th className="pb-2 pr-2">Metric</th>
+                  <th className="pb-2 pr-2 text-right">Expected</th>
+                  <th className="pb-2 pr-2 text-right">Actual</th>
+                  <th className="pb-2 pr-2">Guess was</th>
+                  <th className="pb-2 pr-2 text-right">Accuracy</th>
+                  <th className="pb-2 text-right">When</th>
                 </tr>
               </thead>
               <tbody className="text-[13px] text-[#40506B]">
@@ -101,7 +99,7 @@ export default function FeedbackLoop() {
         )}
       </Card>
 
-      <Card title="Awaiting outcome" right="expectation registered, nothing reported back">
+      <Card title="Waiting for result" right="we know what was expected, the result is not in yet">
         {(open.data ?? []).length === 0 ? (
           <Empty>Sab expectations close ho chuki hain.</Empty>
         ) : (

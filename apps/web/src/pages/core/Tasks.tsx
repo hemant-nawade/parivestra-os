@@ -1,3 +1,4 @@
+import PageTitle from '@/core/PageTitle';
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Card, ErrorBox } from '@/components/ui';
@@ -17,7 +18,7 @@ interface Row {
 const COLUMNS: { key: Status; label: string; dot: string }[] = [
   { key: 'open', label: 'To do', dot: 'bg-[#94A3B8]' },
   { key: 'in_progress', label: 'In progress', dot: 'bg-agent' },
-  { key: 'blocked', label: 'Blocked / needs approval', dot: 'bg-warn' },
+  { key: 'blocked', label: 'Stuck / needs approval', dot: 'bg-warn' },
   { key: 'done', label: 'Done', dot: 'bg-ok' },
 ];
 
@@ -64,17 +65,16 @@ export default function Tasks() {
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Task board</h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">People and agents post and pick up work here. Red deals, workflows and DSP opportunities all land on this board.</p>
+          <PageTitle to="/tasks" />
         </div>
         <div className="ml-auto flex gap-2">
-          <Select value={who} onChange={(e) => setWho(e.target.value as typeof who)} className="!w-32 !py-1">
-            <option value="all">Everyone</option>
-            <option value="mine">Mine</option>
-            <option value="agents">Agents</option>
+          <Select value={who} onChange={(e) => setWho(e.target.value as typeof who)} className="!w-44 !py-1.5">
+            <option value="all">Everyone’s tasks</option>
+            <option value="mine">My tasks</option>
+            <option value="agents">AI agents’ tasks</option>
           </Select>
-          <Select value={module} onChange={(e) => setModule(e.target.value)} className="!w-32 !py-1">
-            <option value="all">All modules</option>
+          <Select value={module} onChange={(e) => setModule(e.target.value)} className="!w-44 !py-1.5">
+            <option value="all">All areas</option>
             {modules.map((m) => <option key={m} value={m}>{m}</option>)}
           </Select>
         </div>
@@ -87,7 +87,7 @@ export default function Tasks() {
           return (
             <Card key={c.key} title={c.label} right={<span className="flex items-center gap-1.5"><span className={clsx('h-2 w-2 rounded-full', c.dot)} />{items.length}</span>}>
               <div className="flex flex-col gap-2">
-                {items.length === 0 && <p className="py-4 text-center text-[13px] text-muted">Nothing here</p>}
+                {items.length === 0 && <p className="py-4 text-center text-[13px] text-muted">No tasks here</p>}
                 {items.map((t) => {
                   const a = actor(t.assignee_actor_id);
                   return (
@@ -101,12 +101,12 @@ export default function Tasks() {
                       {t.detail && <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{t.detail}</div>}
                       {t.target_metric && (
                         <div className="mt-1 text-[12px] text-[#55688B]">
-                          {t.target_metric}{t.expected != null ? ` · expected ${Number(t.expected).toLocaleString('en-IN')}` : ''}
+                          {t.target_metric}{t.expected != null ? ` · aim: ${Number(t.expected).toLocaleString('en-IN')}` : ''}
                         </div>
                       )}
                       <div className="mt-2 flex items-center gap-2">
                         <span className={clsx('rounded px-1.5 py-[1px] text-[11.5px] font-semibold', a?.kind === 'agent' ? 'bg-agent/10 text-agent' : 'bg-[#F2F4F8] text-[#55688B]')}>
-                          {a ? `${a.kind === 'agent' ? '⚙ ' : ''}${a.display_name}` : 'Unassigned'}
+                          {a ? `${a.kind === 'agent' ? 'AI · ' : ''}${a.display_name}` : 'Not assigned'}
                         </span>
                         {canMove(t) && (
                           <select

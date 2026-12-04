@@ -1,12 +1,15 @@
+import { statusLabel } from '@/lib/labels';
 import { Link } from 'react-router-dom';
 import { Card, ErrorBox, Stat } from '@/components/ui';
 import { Badge } from '@/components/form';
-import { MODULES } from '@/core/modules';
 import { useAuth } from '@/core/auth';
 import { fetchAccuracy30d, fetchActors, fetchAgents, fetchDeals, fetchOpenTasks, fetchRecentRuns } from '@/lib/core';
 import { fetchInsights } from '@/lib/brain';
 import { inr, pct, sinceLabel } from '@/lib/format';
 import { useQuery } from '@/lib/useQuery';
+import { fetchDrrBoard, fetchEntries } from '@/lib/pulse';
+import { fetchRuns } from '@/lib/workflows';
+import { AlertTriangle, ArrowRight, BarChart3, CheckCircle2, CheckSquare, ClipboardList, IndianRupee, ShieldCheck } from 'lucide-react';
 
 const CATEGORY_TONE = { risk: 'bad', gap: 'warn', opportunity: 'ok', pattern: 'agent' } as const;
 const RUN_TONE = { succeeded: 'ok', failed: 'bad', running: 'agent', queued: 'muted', cancelled: 'muted' } as const;
@@ -20,6 +23,9 @@ export default function Overview() {
   const runs = useQuery(fetchRecentRuns);
   const accuracy = useQuery(fetchAccuracy30d);
   const insights = useQuery(() => fetchInsights());
+  const drr = useQuery(fetchDrrBoard);
+  const waiting = useQuery(() => fetchEntries({ status: 'reported' }));
+  const wfRuns = useQuery(fetchRuns);
 
   if (deals.error) return <ErrorBox error={deals.error} />;
 
@@ -30,66 +36,86 @@ export default function Overview() {
   const nameOf = (id: string | null) => (actors.data ?? []).find((a) => a.id === id)?.display_name ?? '—';
   const today = new Date().toISOString().slice(0, 10);
   const todays = (insights.data ?? []).filter((i) => i.found_on === today);
-  const upside = todays.filter((i) => (i.rupee_value ?? 0) > 0).reduce((s, i) => s + (i.rupee_value ?? 0), 0);
-  const downside = todays.filter((i) => (i.rupee_value ?? 0) < 0).reduce((s, i) => s + (i.rupee_value ?? 0), 0);
+
+  const behind = (drr.data ?? []).filter((r) => r.colour === 'red');
+  const approvals = (wfRuns.data ?? []).flatMap((r) => r.workflow_run_steps.filter((st) => st.status === 'waiting_approval'));
+  const stuck = (tasks.data ?? []).filter((t) => t.status === 'blocked');
+  const confirmedMonth = (drr.data ?? []).reduce((a, r) => a + r.confirmed_till_date, 0);
+  const targetMonth = (drr.data ?? []).reduce((a, r) => a + r.monthly_target, 0);
+  const attention = [
+    { show: behind.length > 0, tone: 'bad', icon: AlertTriangle, text: `${behind.length} deal${behind.length > 1 ? 's are' : ' is'} behind target`, sub: behind.slice(0, 3).map((r) => `${r.brand_name} × ${r.partner_name}`).join(', '), to: '/pulse', cta: 'See deals' },
+    { show: (waiting.data ?? []).length > 0 && isLeadOrAdmin, tone: 'warn', icon: IndianRupee, text: `${(waiting.data ?? []).length} money entr${(waiting.data ?? []).length > 1 ? 'ies need' : 'y needs'} checking`, sub: 'Confirm or reject them with the proof', to: '/pulse/entries', cta: 'Check now' },
+    { show: approvals.length > 0, tone: 'warn', icon: ShieldCheck, text: `${approvals.length} step${approvals.length > 1 ? 's wait' : ' waits'} for your approval`, sub: 'An AI agent finished work and needs a yes or no', to: '/workflows', cta: 'Review' },
+    { show: stuck.length > 0, tone: 'bad', icon: CheckSquare, text: `${stuck.length} task${stuck.length > 1 ? 's are' : ' is'} stuck`, sub: stuck.slice(0, 2).map((t) => t.title).join(' · '), to: '/tasks', cta: 'Open tasks' },
+  ].filter((a) => a.show);
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">Namaste, {profile?.full_name?.split(' ')[0] || 'team'}</h1>
-        <p className="mt-0.5 text-[13.5px] text-muted">
-          One connected system: people and AI agents moving confirmed revenue to target.
-        </p>
+        <h1 className="text-[24px] font-bold tracking-tight">Namaste, {profile?.full_name?.split(' ')[0] || 'team'}</h1>
+        <p className="mt-0.5 text-[14.5px] text-[#4A5873]">Here is what needs your attention today.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <Card title="Needs your attention">
+        {attention.length === 0 ? (
+          <div className="flex items-center gap-3 py-3 text-[14.5px] text-ok"><CheckCircle2 size={20} /> All clear. Nothing urgent right now.</div>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {attention.map((a) => {
+              const Icon = a.icon;
+              return (
+                <li key={a.text}>
+                  <Link to={a.to} className="flex items-center gap-3 rounded-xl border border-line p-3 transition hover:border-navy/25 hover:bg-canvas">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.tone === 'bad' ? 'bg-bad/10 text-bad' : 'bg-warn/10 text-warn'}`}><Icon size={19} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-navy">{a.text}</span>
+                      {a.sub && <span className="block truncate text-[13px] text-muted">{a.sub}</span>}
+                    </span>
+                    <span className="hidden items-center gap-1 text-[13.5px] font-semibold text-accent sm:flex">{a.cta} <ArrowRight size={15} /></span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {[
-          ['📝', 'Submit my EOD', 'Tell us what you did today', '/eod/submit'],
-          ['🧾', 'Report revenue', 'Add an amount with proof', '/pulse/entries'],
-          ['🚦', 'Check deal health', 'Which deals are red', '/pulse'],
-          ['✅', 'See my tasks', 'Work waiting for you', '/tasks'],
-        ].map(([icon, title, sub, to]) => (
-          <Link key={to} to={to} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3 transition hover:border-navy/30 hover:shadow-sm">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-canvas text-[20px]">{icon}</span>
-            <span className="min-w-0">
-              <span className="block text-[14px] font-semibold text-navy">{title}</span>
-              <span className="block text-[12.5px] text-muted">{sub}</span>
-            </span>
-          </Link>
-        ))}
+          [ClipboardList, 'Report my day', 'Tell us what you did today', '/eod/submit'],
+          [IndianRupee, 'Add money received', 'Enter an amount with proof', '/pulse/entries'],
+          [BarChart3, 'Check deal health', 'See which deals are behind', '/pulse'],
+        ].map(([Icon, title, sub, to]) => {
+          const I = Icon as typeof ClipboardList;
+          return (
+            <Link key={to as string} to={to as string} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 transition hover:border-accent/40 hover:shadow-sm">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent"><I size={19} /></span>
+              <span className="min-w-0">
+                <span className="block text-[15px] font-semibold text-navy">{title as string}</span>
+                <span className="block text-[13px] text-muted">{sub as string}</span>
+              </span>
+            </Link>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Stat
-          label="LIVE DEALS"
-          value={String(live.length)}
-          sub={`core ${byTrack('core')} · games ${byTrack('games')} · media ${byTrack('media')}`}
-        />
-        <Stat label="PEOPLE + AGENTS" value={`${people} + ${agentCount}`} sub="actors doing the work" />
-        <Stat label="OPEN TASKS" value={String(tasks.data?.length ?? 0)} sub="on the shared board" />
-        <Stat
-          label="ACCURACY · 30 DAYS"
-          value={accuracy.data == null ? '—' : pct(accuracy.data)}
-          sub={isLeadOrAdmin ? 'everyone, expected vs actual' : 'your own runs'}
-          tone={accuracy.data == null ? undefined : accuracy.data >= 0.8 ? 'ok' : 'warn'}
-        />
-        <Stat
-          label="TODAY'S INSIGHTS"
-          value={String(todays.length)}
-          sub={`${inr(upside)} upside · ${inr(downside)} risk / day`}
-          tone={downside < 0 ? 'warn' : 'ok'}
-        />
+        <Stat label="Money confirmed this month" value={inr(confirmedMonth)} sub={targetMonth ? `${pct(confirmedMonth / targetMonth)} of ${inr(targetMonth)} target` : 'no targets set'} tone={targetMonth && confirmedMonth / targetMonth >= 0.8 ? 'ok' : 'warn'} />
+        <Stat label="Deals running" value={String(live.length)} sub={`Core ${byTrack('core')} · Games ${byTrack('games')} · Media ${byTrack('media')}`} />
+        <Stat label="Team" value={`${people} people`} sub={`+ ${agentCount} AI agents`} />
+        <Stat label="Open tasks" value={String(tasks.data?.length ?? 0)} sub={stuck.length ? `${stuck.length} stuck` : 'none stuck'} tone={stuck.length ? 'bad' : 'ok'} />
+        <Stat label="How accurate our guesses are" value={accuracy.data == null ? '—' : pct(accuracy.data)} sub={isLeadOrAdmin ? 'everyone, last 30 days' : 'your tasks, last 30 days'} tone={accuracy.data == null ? undefined : accuracy.data >= 0.8 ? 'ok' : 'warn'} />
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-3">
-        <Card title="Today from the Brain" right={<Link to="/brain/insights">all insights →</Link>} className="lg:col-span-2">
+        <Card title="Alerts & ideas for today" right={<Link to="/brain/insights">see all →</Link>} className="lg:col-span-2">
           {todays.length === 0 ? (
-            <p className="py-6 text-center text-[13.5px] text-muted">Aaj koi insight nahi.</p>
+            <p className="py-6 text-center text-[13.5px] text-muted">No new alerts today.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {todays.map((i) => (
                 <li key={i.id} className="flex items-start gap-3 py-2.5">
-                  <Badge tone={CATEGORY_TONE[i.category]}>{i.category}</Badge>
+                  <Badge tone={CATEGORY_TONE[i.category]}>{statusLabel(i.category)}</Badge>
                   <div className="min-w-0 flex-1">
                     <div className="text-[14px] font-semibold">{i.headline}</div>
                     {i.detail && <div className="text-[12.5px] text-muted">{i.detail}</div>}
@@ -103,16 +129,16 @@ export default function Overview() {
           )}
         </Card>
 
-        <Card title="Agent activity" right={<Link to="/people">agents →</Link>}>
+        <Card title="What the AI agents did" right={<Link to="/people">all agents →</Link>}>
           {(runs.data ?? []).length === 0 ? (
-            <p className="py-6 text-center text-[13.5px] text-muted">No runs yet.</p>
+            <p className="py-6 text-center text-[13.5px] text-muted">Nothing yet.</p>
           ) : (
             <ul className="flex flex-col gap-2.5">
               {(runs.data ?? []).map((r) => (
                 <li key={r.id} className="text-[13px]">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">{nameOf(r.agent_id)}</span>
-                    <Badge tone={RUN_TONE[r.status]}>{r.status}</Badge>
+                    <Badge tone={RUN_TONE[r.status]}>{statusLabel(r.status)}</Badge>
                     <span className="ml-auto text-[12px] text-muted">{sinceLabel(r.created_at)}</span>
                   </div>
                   {r.summary && <div className="text-muted">{r.summary}</div>}
@@ -123,20 +149,33 @@ export default function Overview() {
         </Card>
       </div>
 
-      <Card title="Shared task board" right="people and agents post and pick up work here">
+      <Card title="Open tasks" right={<Link to="/tasks">open the task page →</Link>}>
         {(tasks.data ?? []).length === 0 ? (
           <p className="py-6 text-center text-[13.5px] text-muted">No open tasks.</p>
         ) : (
-          <table className="w-full border-collapse">
+          <>
+          <ul className="flex flex-col divide-y divide-line md:hidden">
+            {(tasks.data ?? []).map((t) => (
+              <li key={t.id} className="py-2.5">
+                <div className="flex items-center gap-2">
+                  <Badge tone={t.status === 'blocked' ? 'bad' : t.status === 'in_progress' ? 'agent' : 'muted'}>{statusLabel(t.status)}</Badge>
+                  <span className="ml-auto text-[12.5px] text-muted">{t.due_on ? `due ${t.due_on}` : ''}</span>
+                </div>
+                <div className="mt-1 text-[14px] font-semibold text-navy">{t.title}</div>
+                <div className="text-[12.5px] text-muted">{nameOf(t.assignee_actor_id)}</div>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full border-collapse md:table">
             <thead>
-              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                <th className="pb-2 pr-2">P</th>
-                <th className="pb-2 pr-2">TASK</th>
-                <th className="pb-2 pr-2">MODULE</th>
-                <th className="pb-2 pr-2">ASSIGNEE</th>
-                <th className="pb-2 pr-2">METRIC · EXPECTED</th>
-                <th className="pb-2 pr-2">STATUS</th>
-                <th className="pb-2 text-right">DUE</th>
+              <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                <th className="pb-2 pr-2">Priority</th>
+                <th className="pb-2 pr-2">Task</th>
+                <th className="pb-2 pr-2">Area</th>
+                <th className="pb-2 pr-2">Who</th>
+                <th className="pb-2 pr-2">Aim</th>
+                <th className="pb-2 pr-2">Status</th>
+                <th className="pb-2 text-right">Due</th>
               </tr>
             </thead>
             <tbody className="text-[13px] text-[#40506B]">
@@ -150,36 +189,17 @@ export default function Overview() {
                     {t.target_metric ?? '—'} {t.expected != null && <span className="text-muted">· {t.expected.toLocaleString('en-IN')}</span>}
                   </td>
                   <td className="py-2 pr-2">
-                    <Badge tone={t.status === 'blocked' ? 'bad' : t.status === 'in_progress' ? 'agent' : 'muted'}>{t.status}</Badge>
+                    <Badge tone={t.status === 'blocked' ? 'bad' : t.status === 'in_progress' ? 'agent' : 'muted'}>{statusLabel(t.status)}</Badge>
                   </td>
                   <td className="py-2 text-right text-muted">{t.due_on ?? '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </>
         )}
       </Card>
 
-      <Card title="Modules" right="each works alone or together">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {MODULES.map((m) => (
-            <Link
-              key={m.key}
-              to={m.status === 'live' ? m.links[0].to : `/module/${m.key}`}
-              className="rounded-lg border border-line p-3 hover:border-navy/30"
-            >
-              <div className="mb-1 flex items-center gap-2">
-                <span className="text-[14px] font-semibold">{m.name}</span>
-                <span className="ml-auto">
-                  <Badge tone={m.status === 'live' ? 'ok' : 'warn'}>{m.status === 'live' ? 'Live' : 'Coming'}</Badge>
-                </span>
-              </div>
-              <div className="text-[12.5px] text-muted">{m.summary}</div>
-              <div className="mt-1.5 text-[12px] font-semibold text-[#55688B]">Owner · {m.owner}</div>
-            </Link>
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

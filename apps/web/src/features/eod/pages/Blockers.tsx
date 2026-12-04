@@ -26,7 +26,7 @@ export default function Blockers() {
 
   return (
     <div className="space-y-4">
-      <Card title="New blocker">
+      <Card title="Report a problem">
         <div className="grid gap-2.5 sm:grid-cols-3">
           <div className="sm:col-span-3"><Field label="Description" error={fe}><Input value={desc} onChange={(e) => setDesc(e.target.value)} /></Field></div>
           <Field label="Priority (1 = highest)"><select className={inputCls} value={prio} onChange={(e) => setPrio(e.target.value)}>
@@ -34,13 +34,13 @@ export default function Blockers() {
           <Field label="Related task"><select className={inputCls} value={log} onChange={(e) => setLog(e.target.value)}>
             <option value="">None</option>{(logs.data ?? []).map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</select></Field>
         </div>
-        <Button className="mt-3" onClick={add}>Add blocker</Button>
+        <Button className="mt-3" onClick={add}>Add problem</Button>
       </Card>
       {!!err && <ErrorBox error={err} />}
-      <Card title="Blockers" right={<label className="flex items-center gap-1.5"><input type="checkbox" checked={unresolvedOnly}
-        onChange={(e) => setUnresolved(e.target.checked)} />Unresolved only</label>}>
+      <Card title="Problems" right={<label className="flex items-center gap-1.5"><input type="checkbox" checked={unresolvedOnly}
+        onChange={(e) => setUnresolved(e.target.checked)} />Only open ones</label>}>
         {q.loading ? <Loading what="blockers" /> : q.error ? <ErrorBox error={q.error} retry={q.refetch} /> :
-          rows.length === 0 ? <Empty>No blockers to show.</Empty> : (
+          rows.length === 0 ? <Empty>No problems.</Empty> : (
             <ul className="divide-y divide-line text-[14.5px]">{rows.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Badge tone={b.status === 'resolved' ? 'ok' : 'warn'}>{b.status.replace('_', ' ')}</Badge>
@@ -48,7 +48,7 @@ export default function Blockers() {
                 <span className="text-[12.5px] text-muted">{b.actors?.display_name ?? ''} · opened {b.created_at.slice(0, 10)}
                   {b.resolved_at && ` · resolved ${b.resolved_at.slice(0, 10)}`}</span>
                 {b.status === 'open' && <Button variant="ghost" onClick={() => move(b, 'in_progress')}>In progress</Button>}
-                {b.status !== 'resolved' && <Button variant="ghost" onClick={() => { if (window.confirm('Mark this blocker resolved?')) void move(b, 'resolved'); }}>Resolve</Button>}
+                {b.status !== 'resolved' && <Button variant="ghost" onClick={() => { if (window.confirm('Mark this blocker resolved?')) void move(b, 'resolved'); }}>Mark fixed</Button>}
               </li>))}</ul>)}
       </Card>
     </div>

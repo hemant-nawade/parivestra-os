@@ -1,15 +1,16 @@
 import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { accuracyTone, pct } from '@/lib/format';
+import { niceLabel } from '@/lib/labels';
 
 export function Card({
   title, right, children, className,
 }: { title?: string; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx('rounded-xl border border-line bg-white p-4', className)}>
+    <section className={clsx('rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(11,22,40,0.04)]', className)}>
       {title && (
         <header className="mb-3 flex items-center">
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
           {right && <div className="ml-auto text-[12.5px] text-muted">{right}</div>}
         </header>
       )}
@@ -22,9 +23,9 @@ export function Stat({
   label, value, sub, tone,
 }: { label: string; value: string; sub?: string; tone?: 'ok' | 'warn' | 'bad' }) {
   return (
-    <div className="flex-1 rounded-xl border border-line bg-white p-3.5">
-      <div className="text-[11px] font-bold tracking-[0.1em] text-muted">{label}</div>
-      <div className="mt-1.5 text-2xl font-bold leading-none tracking-tight">{value}</div>
+    <div className="min-w-[150px] flex-1 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(11,22,40,0.04)]">
+      <div className="text-[13px] font-medium text-[#4A5873]">{niceLabel(label)}</div>
+      <div className="mt-1.5 text-[26px] font-bold leading-none tracking-tight">{value}</div>
       {sub && (
         <div
           className={clsx(

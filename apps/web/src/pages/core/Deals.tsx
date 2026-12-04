@@ -1,3 +1,5 @@
+import { statusLabel } from '@/lib/labels';
+import PageTitle from '@/core/PageTitle';
 import { useState, type FormEvent } from 'react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Badge, Button, Input, Label, Modal, Select } from '@/components/form';
@@ -46,16 +48,13 @@ export default function Deals() {
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight">Deals & parties</h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            One deal = one brand (who pays) × one partner (who delivers). Every tool hangs off these IDs.
-          </p>
+          <PageTitle to="/deals" />
         </div>
         <div className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={() => setPartyOpen(true)}>
-            + Party
+            + Company
           </Button>
-          {isLeadOrAdmin && <Button onClick={() => setDealOpen(true)}>+ Deal</Button>}
+          {isLeadOrAdmin && <Button onClick={() => setDealOpen(true)}>+ New deal</Button>}
         </div>
       </div>
 
@@ -66,7 +65,7 @@ export default function Deals() {
         right={
           <div className="flex gap-2">
             <Select value={track} onChange={(e) => setTrack(e.target.value as typeof track)} className="!w-28 !py-1">
-              <option value="all">All tracks</option>
+              <option value="all">All areas</option>
               <option value="core">Core</option>
               <option value="games">Games</option>
               <option value="media">Media</option>
@@ -82,20 +81,20 @@ export default function Deals() {
         }
       >
         {rows.length === 0 ? (
-          <Empty>{deals.loading ? 'Loading…' : 'Koi deal nahi. "+ Deal" se pehla deal banao.'}</Empty>
+          <Empty>{deals.loading ? 'Loading…' : 'Koi deal nahi. "+ New deal" se pehla deal banao.'}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
-                  <th className="pb-2 pr-2">BRAND (DEMAND)</th>
-                  <th className="pb-2 pr-2">PARTNER (SUPPLY)</th>
-                  <th className="pb-2 pr-2">VIA</th>
-                  <th className="pb-2 pr-2">TYPE · PAYOUT</th>
-                  <th className="pb-2 pr-2">OWNER</th>
-                  <th className="pb-2 pr-2">TRACK</th>
-                  <th className="pb-2 pr-2">PATE CODE</th>
-                  <th className="pb-2">STATUS</th>
+                <tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
+                  <th className="pb-2 pr-2">Brand (pays us)</th>
+                  <th className="pb-2 pr-2">Partner (does the work)</th>
+                  <th className="pb-2 pr-2">Through</th>
+                  <th className="pb-2 pr-2">Deal type</th>
+                  <th className="pb-2 pr-2">Owner</th>
+                  <th className="pb-2 pr-2">Area</th>
+                  <th className="pb-2 pr-2">PATE code</th>
+                  <th className="pb-2">Status</th>
                 </tr>
               </thead>
               <tbody className="text-[13px] text-[#40506B]">
@@ -132,7 +131,7 @@ export default function Deals() {
                           <option value="ended">ended</option>
                         </select>
                       ) : (
-                        <Badge tone={STATUS_TONE[d.status]}>{d.status}</Badge>
+                        <Badge tone={STATUS_TONE[d.status]}>{statusLabel(d.status)}</Badge>
                       )}
                     </td>
                   </tr>
@@ -143,7 +142,7 @@ export default function Deals() {
         )}
       </Card>
 
-      <Card title="Parties" right="a party is a client in one deal and a vendor in another">
+      <Card title="Companies" right="a company can be a client in one deal and a partner in another">
         <div className="flex flex-wrap gap-2">
           {(parties.data ?? []).map((p) => (
             <span key={p.id} className="rounded-lg border border-line px-2.5 py-1.5 text-[13px]">
@@ -151,7 +150,7 @@ export default function Deals() {
               <span className="ml-1.5 text-muted">{p.tags.join(', ') || 'untagged'}</span>
             </span>
           ))}
-          {(parties.data ?? []).length === 0 && <Empty>No parties yet.</Empty>}
+          {(parties.data ?? []).length === 0 && <Empty>No companies yet.</Empty>}
         </div>
       </Card>
 
@@ -192,7 +191,7 @@ function PartyModal({ open, onClose, onSaved }: { open: boolean; onClose: () => 
   };
 
   return (
-    <Modal open={open} title="Add party" onClose={onClose}>
+    <Modal open={open} title="Add a company" onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div>
           <Label>NAME</Label>
@@ -286,7 +285,7 @@ function DealModal({
   ));
 
   return (
-    <Modal open={open} title="Add deal" onClose={onClose}>
+    <Modal open={open} title="New deal" onClose={onClose}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-3">
         <div>
           <Label>BRAND · WHO PAYS</Label>
@@ -303,7 +302,7 @@ function DealModal({
           </Select>
         </div>
         <div>
-          <Label>VIA NETWORK (OPTIONAL)</Label>
+          <Label>THROUGH A NETWORK (OPTIONAL)</Label>
           <Select value={form.via_id} onChange={(e) => set('via_id', e.target.value)}>
             <option value="">—</option>
             {partyOptions}
@@ -333,7 +332,7 @@ function DealModal({
           </Select>
         </div>
         <div>
-          <Label>TRACK</Label>
+          <Label>AREA (CORE / GAMES / MEDIA)</Label>
           <Select value={form.track} onChange={(e) => set('track', e.target.value)}>
             <option value="core">core</option>
             <option value="games">games</option>

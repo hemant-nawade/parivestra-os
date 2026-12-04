@@ -41,7 +41,7 @@ export default function History() {
                   <div className="mb-1 text-[12.5px] font-semibold text-muted">Original text <Badge tone="ok">employee input</Badge></div>
                   <pre className="whitespace-pre-wrap text-[14.5px]">{latest?.original_text ?? d.report.body}</pre>
                 </Card>
-                <Card title="Structured extraction vs employee corrections">
+                <Card title="What the AI understood vs what the person fixed">
                   <div className="grid gap-3 md:grid-cols-2">
                     <div><Badge tone="agent">AI output</Badge>
                       <pre className="mt-1 max-h-60 overflow-auto rounded bg-canvas p-2 text-[13px]">{latest?.ai_output ? JSON.stringify(latest.ai_output.tasks, null, 2) : 'Saved without AI'}</pre></div>
@@ -60,9 +60,9 @@ export default function History() {
                     </table></div>)}
                   <p className="mt-2 text-[12.5px] text-muted">Reported figures are employee claims until confirmed through the revenue workflow.</p>
                 </Card>
-                <Card title="Blockers">{d.blockers.length === 0 ? <Empty>No blockers on this report.</Empty> :
+                <Card title="Problems">{d.blockers.length === 0 ? <Empty>No blockers on this report.</Empty> :
                   d.blockers.map((b) => <div key={b.id} className="text-[14.5px]"><Badge>{b.status}</Badge> {b.description}</div>)}</Card>
-                <Card title="Audit history">{d.versions.map((v) => (
+                <Card title="Change history">{d.versions.map((v) => (
                   <div key={v.id} className="border-t border-line py-1.5 text-[14px] first:border-0">Version {v.version} · {new Date(v.created_at).toLocaleString()}</div>))}</Card>
               </div>); })()}
       </div>

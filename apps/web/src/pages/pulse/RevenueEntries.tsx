@@ -1,3 +1,5 @@
+import { statusLabel } from '@/lib/labels';
+import PageTitle from '@/core/PageTitle';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Badge, Button, Input, Label, Modal, Select } from '@/components/form';
 import { Card, Empty, ErrorBox } from '@/components/ui';
@@ -40,11 +42,11 @@ export default function RevenueEntries() {
   }
 
   return <div className="flex flex-col gap-3.5">
-    <div className="flex flex-wrap items-end gap-3"><div><h1 className="text-xl font-bold tracking-tight">Pulse · Revenue entries</h1><p className="mt-0.5 text-[13.5px] text-muted">Evidence-backed revenue ledger. Submitted entries are never edited.</p></div><div className="ml-auto"><Button onClick={() => setReportOpen(true)}>+ Report revenue</Button></div></div>
+    <div className="flex flex-wrap items-end gap-3"><div><PageTitle to="/pulse/entries" /></div><div className="ml-auto"><Button onClick={() => setReportOpen(true)}>+ Add money received</Button></div></div>
     {actionError !== null && <ErrorBox error={actionError} />}
-    <Card title="Revenue ledger" right={<Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="!w-32 !py-1"><option value="all">All statuses</option><option value="reported">Reported</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option></Select>}>
+    <Card title="All entries" right={<Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="!w-32 !py-1"><option value="all">All</option><option value="reported">Waiting for check</option><option value="confirmed">Confirmed</option><option value="rejected">Rejected</option></Select>}>
       {entries.error !== null && <ErrorBox error={entries.error} />}
-      {entries.loading && !entries.data ? <Empty>Loading revenue entries…</Empty> : (entries.data ?? []).length === 0 ? <Empty>No revenue entries found.</Empty> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] border-collapse"><thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted"><th className="pb-2 pr-3">DATE / DEAL</th><th className="pb-2 pr-3">AMOUNT</th><th className="pb-2 pr-3">REPORTED BY</th><th className="pb-2 pr-3">PROOF</th><th className="pb-2 pr-3">STATUS</th><th className="pb-2">ACTIONS</th></tr></thead><tbody className="text-[13px] text-[#40506B]">{(entries.data ?? []).map((entry) => <tr key={entry.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 pr-3"><div className="font-semibold text-navy">{entry.deal_label}</div><div className="mt-0.5 text-[11px] text-muted">{entry.entry_date}{entry.adjusts_entry_id ? ' · adjustment' : ''}</div>{entry.note && <div className="mt-1 max-w-xs text-[11.5px] text-muted">{entry.note}</div>}</td><td className="py-2.5 pr-3 font-semibold tabular-nums">{inr(Number(entry.amount))}</td><td className="py-2.5 pr-3">{entry.reporter_name}</td><td className="py-2.5 pr-3">{entry.proof_url ? <button className="font-semibold text-accent underline" onClick={() => openProof(entry.proof_url!)}>View proof</button> : '—'}</td><td className="py-2.5 pr-3"><Badge tone={STATUS_TONE[entry.status]}>{entry.status}</Badge></td><td className="py-2.5"><div className="flex flex-wrap gap-1.5">{entry.status === 'reported' && canReview && <><Button className="!px-2 !py-1" onClick={() => review(entry, 'confirm')}>Confirm</Button><Button variant="danger" className="!px-2 !py-1" onClick={() => review(entry, 'reject')}>Reject</Button></>}{entry.status === 'confirmed' && <Button variant="ghost" className="!px-2 !py-1" onClick={() => setAdjusting(entry)}>Adjust</Button>}</div></td></tr>)}</tbody></table></div>}
+      {entries.loading && !entries.data ? <Empty>Loading revenue entries…</Empty> : (entries.data ?? []).length === 0 ? <Empty>No revenue entries found.</Empty> : <div className="overflow-x-auto"><table className="w-full min-w-[850px] border-collapse"><thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted"><th className="pb-2 pr-3">Deal and date</th><th className="pb-2 pr-3">Amount</th><th className="pb-2 pr-3">Added by</th><th className="pb-2 pr-3">Proof</th><th className="pb-2 pr-3">Status</th><th className="pb-2">Actions</th></tr></thead><tbody className="text-[13px] text-[#40506B]">{(entries.data ?? []).map((entry) => <tr key={entry.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 pr-3"><div className="font-semibold text-navy">{entry.deal_label}</div><div className="mt-0.5 text-[11px] text-muted">{entry.entry_date}{entry.adjusts_entry_id ? ' · correction' : ''}</div>{entry.note && <div className="mt-1 max-w-xs text-[11.5px] text-muted">{entry.note}</div>}</td><td className="py-2.5 pr-3 font-semibold tabular-nums">{inr(Number(entry.amount))}</td><td className="py-2.5 pr-3">{entry.reporter_name}</td><td className="py-2.5 pr-3">{entry.proof_url ? <button className="font-semibold text-accent underline" onClick={() => openProof(entry.proof_url!)}>View proof</button> : '—'}</td><td className="py-2.5 pr-3"><Badge tone={STATUS_TONE[entry.status]}>{statusLabel(entry.status)}</Badge></td><td className="py-2.5"><div className="flex flex-wrap gap-1.5">{entry.status === 'reported' && canReview && <><Button className="!px-2 !py-1" onClick={() => review(entry, 'confirm')}>Confirm</Button><Button variant="danger" className="!px-2 !py-1" onClick={() => review(entry, 'reject')}>Reject</Button></>}{entry.status === 'confirmed' && <Button variant="ghost" className="!px-2 !py-1" onClick={() => setAdjusting(entry)}>Fix mistake</Button>}</div></td></tr>)}</tbody></table></div>}
     </Card>
     <ReportModal open={reportOpen} deals={deals.data ?? []} onClose={() => setReportOpen(false)} onSaved={refresh} />
     <AdjustmentModal entry={adjusting} onClose={() => setAdjusting(null)} onSaved={refresh} />
@@ -76,12 +78,12 @@ function ReportModal({ open, deals, onClose, onSaved }: { open: boolean; deals: 
       setDealId(''); setAmount(''); setProofFile(undefined); setNote(''); onSaved(); onClose();
     } catch (err) { setError(err); } finally { setBusy(false); }
   }
-  return <Modal open={open} title="Report revenue" onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3">
+  return <Modal open={open} title="Add money received" onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3">
     <div><Label>DEAL</Label><Select value={dealId} onChange={(e) => setDealId(e.target.value)} required><option value="">Select live deal</option>{activeDeals.map((d) => <option key={d.id} value={d.id}>{partyNames.get(d.brand_id) ?? 'Brand'} × {partyNames.get(d.partner_id) ?? 'Partner'}</option>)}</Select></div>
     <div className="grid grid-cols-2 gap-3"><div><Label>ENTRY DATE</Label><Input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} required /></div><div><Label>AMOUNT (₹)</Label><Input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="e.g. 25000" /></div></div>
-    <div><Label>PROOF FILE (REQUIRED)</Label><Input type="file" accept="image/*,.pdf" onChange={(e) => setProofFile(e.target.files?.[0])} required /></div>
+    <div><Label>PROOF (SCREENSHOT OR PDF, REQUIRED)</Label><Input type="file" accept="image/*,.pdf" onChange={(e) => setProofFile(e.target.files?.[0])} required /></div>
     <div><Label>NOTE</Label><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional context" /></div>
-    {error !== null && <ErrorBox error={error} />}<Button type="submit" disabled={busy || !dealId || !proofFile}>{busy ? 'Submitting…' : 'Submit report'}</Button>
+    {error !== null && <ErrorBox error={error} />}<Button type="submit" disabled={busy || !dealId || !proofFile}>{busy ? 'Submitting…' : 'Save'}</Button>
   </form></Modal>;
 }
 
@@ -95,10 +97,10 @@ function AdjustmentModal({ entry, onClose, onSaved }: { entry: RevenueEntry | nu
     try { await addAdjustment(entry.id, Number(amount), note); setAmount(''); setNote(''); onSaved(); onClose(); }
     catch (err) { setError(err); } finally { setBusy(false); }
   }
-  return <Modal open={!!entry} title="Add correction" onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3">
-    <p className="text-[12.5px] text-muted">Original: {entry?.deal_label} · {inr(entry ? Number(entry.amount) : 0)}. Use a negative amount to reverse an over-report, or a positive amount to add a missed amount. The original proof is attached to the adjustment for review.</p>
-    <div><Label>ADJUSTMENT AMOUNT (₹)</Label><Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="e.g. -5000" /></div>
+  return <Modal open={!!entry} title="Fix a mistake" onClose={onClose}><form onSubmit={submit} className="flex flex-col gap-3">
+    <p className="text-[12.5px] text-muted">Original: {entry?.deal_label} · {inr(entry ? Number(entry.amount) : 0)}. Entries are never edited. Instead, add a correction: use a minus amount if too much was entered (e.g. -5000), or a plus amount if something was missed.</p>
+    <div><Label>CORRECTION AMOUNT (₹)</Label><Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="e.g. -5000" /></div>
     <div><Label>REASON</Label><Input value={note} onChange={(e) => setNote(e.target.value)} required placeholder="Explain the correction" /></div>
-    {error !== null && <ErrorBox error={error} />}<Button type="submit" disabled={busy || !amount || Number(amount) === 0 || !note.trim()}>{busy ? 'Saving…' : 'Create adjustment'}</Button>
+    {error !== null && <ErrorBox error={error} />}<Button type="submit" disabled={busy || !amount || Number(amount) === 0 || !note.trim()}>{busy ? 'Saving…' : 'Save correction'}</Button>
   </form></Modal>;
 }
