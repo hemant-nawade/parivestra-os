@@ -56,7 +56,7 @@ export default function Workflows() {
                 const a = actorById(s.actor_id);
                 return (
                   <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[13px]">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[11.5px] font-bold text-white">{s.position}</span>
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11.5px] font-bold text-white">{s.position}</span>
                     <span className="font-semibold text-navy">{s.title}</span>
                     <span className="ml-auto flex items-center gap-1.5">
                       <Badge tone={s.actor_kind === 'agent' ? 'agent' : 'muted'}>{a ? (s.actor_kind === 'agent' ? `AI · ${a.display_name}` : a.display_name) : s.actor_kind === 'agent' ? 'any AI agent' : 'any person'}</Badge>
@@ -175,7 +175,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
           {steps.map((s, i) => (
             <div key={i} className="rounded-lg border border-line p-2.5">
               <div className="mb-2 flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[11.5px] font-bold text-white">{i + 1}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11.5px] font-bold text-white">{i + 1}</span>
                 <Input value={s.title} onChange={(e) => set(i, { title: e.target.value })} placeholder="What happens in this step" />
                 {steps.length > 1 && <button type="button" className="text-[16px] text-muted hover:text-bad" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>×</button>}
               </div>
@@ -188,7 +188,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
                   <option value="">{s.actor_kind === 'agent' ? 'Any agent' : 'Anyone'}</option>
                   {actors.filter((a) => a.kind === s.actor_kind).map((a) => <option key={a.id} value={a.id}>{a.display_name}</option>)}
                 </Select>
-                <label className="flex items-center gap-2 text-[13px] text-[#40506B]">
+                <label className="flex items-center gap-2 text-[13px] text-ink2">
                   <input type="checkbox" checked={s.requires_approval} onChange={(e) => set(i, { requires_approval: e.target.checked })} />
                   Needs human approval
                 </label>

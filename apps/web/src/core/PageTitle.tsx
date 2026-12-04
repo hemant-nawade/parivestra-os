@@ -17,7 +17,7 @@ export default function PageTitle({ to }: { to: string }) {
           {p.title}
           {p.tech && <span className="rounded-md bg-canvas px-2 py-0.5 text-[11.5px] font-medium text-muted">{p.tech}</span>}
         </h1>
-        <p className="mt-0.5 max-w-3xl text-[14px] leading-snug text-[#4A5873]">{p.subtitle}</p>
+        <p className="mt-0.5 max-w-3xl text-[14px] leading-snug text-ink2">{p.subtitle}</p>
       </div>
     </div>
     <PageHelp />

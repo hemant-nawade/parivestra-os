@@ -51,7 +51,7 @@ export default function PageHelp() {
     return (
       <div className="flex">
         <button onClick={() => setHidden(hidden.filter((p) => p !== pathname))}
-          className="rounded-full border border-line bg-white px-3 py-1 text-[13px] font-semibold text-agent hover:bg-agent/5">
+          className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold text-agent hover:bg-agent/5">
           ? How to use this page
         </button>
       </div>
@@ -67,7 +67,7 @@ export default function PageHelp() {
           {help.steps.length > 0 && (
             <ol className="mt-2 flex flex-col gap-1">
               {help.steps.map((s, i) => (
-                <li key={s} className="flex gap-2 text-[13.5px] text-[#33415A]">
+                <li key={s} className="flex gap-2 text-[13.5px] text-ink2">
                   <span className="font-bold text-agent">{i + 1}.</span>{s}
                 </li>
               ))}
@@ -76,7 +76,7 @@ export default function PageHelp() {
           {help.terms && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {help.terms.map(([t, d]) => (
-                <span key={t} className="rounded-md bg-white px-2 py-1 text-[12.5px] text-[#33415A]">
+                <span key={t} className="rounded-md bg-surface px-2 py-1 text-[12.5px] text-ink2">
                   <b className="text-navy">{t}</b> = {d}
                 </span>
               ))}

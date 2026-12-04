@@ -53,7 +53,7 @@ export default function Overview() {
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-[24px] font-bold tracking-tight">Namaste, {profile?.full_name?.split(' ')[0] || 'team'}</h1>
-        <p className="mt-0.5 text-[14.5px] text-[#4A5873]">Here is what needs your attention today.</p>
+        <p className="mt-0.5 text-[14.5px] text-ink2">Here is what needs your attention today.</p>
       </div>
 
       <Card title="Needs your attention">
@@ -88,7 +88,7 @@ export default function Overview() {
         ].map(([Icon, title, sub, to]) => {
           const I = Icon as typeof ClipboardList;
           return (
-            <Link key={to as string} to={to as string} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4 transition hover:border-accent/40 hover:shadow-sm">
+            <Link key={to as string} to={to as string} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-accent/40 hover:shadow-sm">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent"><I size={19} /></span>
               <span className="min-w-0">
                 <span className="block text-[15px] font-semibold text-navy">{title as string}</span>
@@ -178,7 +178,7 @@ export default function Overview() {
                 <th className="pb-2 text-right">Due</th>
               </tr>
             </thead>
-            <tbody className="text-[13px] text-[#40506B]">
+            <tbody className="text-[13px] text-ink2">
               {(tasks.data ?? []).map((t) => (
                 <tr key={t.id} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2 font-bold">P{t.priority}</td>

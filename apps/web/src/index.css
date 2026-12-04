@@ -3,8 +3,43 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --navy: 11 22 40;
+    --ink2: 64 80 107;
+    --muted: 95 110 133;
+    --surface: 255 255 255;
+    --canvas: 247 248 250;
+    --soft: 242 244 248;
+    --line: 232 235 240;
+    --fieldline: 213 219 229;
+    --accent: 232 93 40;
+    --agent: 43 91 215;
+    --ok: 14 138 84;
+    --warn: 158 106 18;
+    --bad: 193 53 43;
+    color-scheme: light;
+  }
+  .dark {
+    --navy: 236 240 246;
+    --ink2: 190 199 214;
+    --muted: 146 158 178;
+    --surface: 22 29 42;
+    --canvas: 13 18 28;
+    --soft: 34 43 59;
+    --line: 41 51 69;
+    --fieldline: 58 70 92;
+    --accent: 245 122 72;
+    --agent: 110 152 255;
+    --ok: 52 199 128;
+    --warn: 240 180 70;
+    --bad: 248 113 103;
+    color-scheme: dark;
+  }
   html {
     font-feature-settings: 'tnum';
     -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-canvas text-navy;
   }
 }

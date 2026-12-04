@@ -50,7 +50,7 @@ export default function People() {
               <th className="pb-2">Role</th>
             </tr>
           </thead>
-          <tbody className="text-[13px] text-[#40506B]">
+          <tbody className="text-[13px] text-ink2">
             {(profiles.data ?? []).map((p) => (
               <tr key={p.id} className="border-b border-line/60 last:border-0">
                 <td className="py-2 pr-2">
@@ -70,7 +70,7 @@ export default function People() {
                           setErr(error);
                         }
                       }}
-                      className="rounded border border-line bg-white px-1.5 py-0.5 text-[12.5px]"
+                      className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12.5px]"
                     >
                       <option value="member">member</option>
                       <option value="lead">lead</option>
@@ -112,7 +112,7 @@ export default function People() {
                 <th className="pb-2 text-right">Status</th>
               </tr>
             </thead>
-            <tbody className="text-[13px] text-[#40506B]">
+            <tbody className="text-[13px] text-ink2">
               {(agents.data ?? []).map((g) => (
                 <tr key={g.id} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2">

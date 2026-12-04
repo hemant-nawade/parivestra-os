@@ -49,7 +49,7 @@ export default function DrrBoard() {
               <thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
                 <th className="pb-2 pr-3">Deal</th><th className="pb-2 pr-3">Owner</th><th className="pb-2 pr-3">Status</th><th className="pb-2 pr-3">Month target</th><th className="pb-2 pr-3">Should earn per day</th><th className="pb-2 pr-3">Earning per day</th><th className="pb-2 pr-3">Still to earn</th><th className="pb-2 pr-3">Needed per day now</th><th className="pb-2">Month-end estimate</th>
               </tr></thead>
-              <tbody className="text-[13px] text-[#40506B]">
+              <tbody className="text-[13px] text-ink2">
                 {rows.map((r) => <tr key={r.deal_id} className="border-b border-line/60 last:border-0">
                   <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[11px] text-muted">{r.track}</div></td>
                   <td className="py-2.5 pr-3">{r.owner_name}</td>

@@ -39,7 +39,7 @@ export default function Login() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
-      <div className="w-full max-w-sm rounded-xl border border-line bg-white p-6">
+      <div className="w-full max-w-sm rounded-xl border border-line bg-surface p-6">
         <div className="mb-5 flex items-center gap-2.5">
           <span className="h-[30px] w-[30px] rounded-lg bg-accent" />
           <div>

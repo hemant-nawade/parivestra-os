@@ -21,7 +21,7 @@ export default function EodRoutes() {
       <nav aria-label="EOD" className="flex gap-1 overflow-x-auto border-b border-line pb-2">
         {NAV.map(([to, label, end]) => (
           <NavLink key={to} to={to} end={!!end} className={({ isActive }) =>
-            clsx('whitespace-nowrap rounded-md px-3 py-2 text-[14px] font-medium', isActive ? 'bg-accent text-white' : 'text-[#55688B] hover:bg-canvas')}>
+            clsx('whitespace-nowrap rounded-md px-3 py-2 text-[14px] font-medium', isActive ? 'bg-accent text-white' : 'text-ink2 hover:bg-canvas')}>
             {label}
           </NavLink>
         ))}

@@ -64,14 +64,14 @@ export default function FeedbackLoop() {
                   <th className="pb-2 text-right">When</th>
                 </tr>
               </thead>
-              <tbody className="text-[13px] text-[#40506B]">
+              <tbody className="text-[13px] text-ink2">
                 {rows.map((r) => (
                   <tr key={r.expectation_id} className="border-b border-line/60 last:border-0">
                     <td className="py-2 pr-2">
                       <ActorChip name={r.actor_name} kind={r.actor_kind} />
                     </td>
                     <td className="py-2 pr-2">
-                      <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[11.5px] font-semibold text-[#55688B]">
+                      <span className="rounded bg-soft px-1.5 py-[2px] text-[11.5px] font-semibold text-ink2">
                         {r.subject_type}
                       </span>
                     </td>

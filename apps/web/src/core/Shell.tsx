@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/core/auth';
 import { NAV, COMING } from '@/core/nav';
+import ThemeToggle from '@/core/ThemeToggle';
 import type { LucideIcon } from 'lucide-react';
 
 function Item({ to, label, icon: Icon, dim }: { to: string; label: string; icon: LucideIcon; dim?: boolean }) {
@@ -13,7 +14,7 @@ function Item({ to, label, icon: Icon, dim }: { to: string; label: string; icon:
       className={({ isActive }) =>
         clsx(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-[14.5px] font-medium transition',
-          isActive ? 'bg-accent/10 font-semibold text-accent' : dim ? 'text-muted hover:bg-canvas' : 'text-[#33415A] hover:bg-canvas'
+          isActive ? 'bg-accent/10 font-semibold text-accent' : dim ? 'text-muted hover:bg-canvas' : 'text-ink2 hover:bg-canvas'
         )
       }
     >
@@ -69,6 +70,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <div className="mt-3 border-t border-line px-2 pt-3">
         <div className="truncate text-[13.5px] font-semibold">{profile?.full_name || profile?.email}</div>
         <div className="mb-2 text-[12px] text-muted">{profile?.role}</div>
+        <div className="mb-2.5"><ThemeToggle /></div>
         <button onClick={signOut} className="text-[13px] font-semibold text-muted hover:text-navy">
           Sign out
         </button>
@@ -79,7 +81,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-canvas text-navy lg:flex">
       {/* phone / tablet top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-white px-4 py-2.5 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
         <button
           aria-label="Open menu"
           onClick={() => setMenuOpen(true)}
@@ -88,13 +90,14 @@ export default function Shell({ children }: { children: ReactNode }) {
           ☰
         </button>
         <Brand />
+        <div className="ml-auto"><ThemeToggle compact /></div>
       </header>
 
       {/* phone / tablet slide-in menu */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-navy/40" onClick={() => setMenuOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white px-3 py-4 shadow-xl">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface px-3 py-4 shadow-xl">
             <div className="mb-5 flex items-center px-2">
               <Brand />
               <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="ml-auto text-[22px] leading-none text-muted">
@@ -107,7 +110,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       )}
 
       {/* laptop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white px-3 py-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">
         <div className="mb-5 px-2">
           <Brand />
         </div>

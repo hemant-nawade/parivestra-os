@@ -16,7 +16,7 @@ interface Row {
 }
 
 const COLUMNS: { key: Status; label: string; dot: string }[] = [
-  { key: 'open', label: 'To do', dot: 'bg-[#94A3B8]' },
+  { key: 'open', label: 'To do', dot: 'bg-muted' },
   { key: 'in_progress', label: 'In progress', dot: 'bg-agent' },
   { key: 'blocked', label: 'Stuck / needs approval', dot: 'bg-warn' },
   { key: 'done', label: 'Done', dot: 'bg-ok' },
@@ -100,12 +100,12 @@ export default function Tasks() {
                       <div className="text-[13.5px] font-semibold leading-snug text-navy">{t.title}</div>
                       {t.detail && <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{t.detail}</div>}
                       {t.target_metric && (
-                        <div className="mt-1 text-[12px] text-[#55688B]">
+                        <div className="mt-1 text-[12px] text-ink2">
                           {t.target_metric}{t.expected != null ? ` · aim: ${Number(t.expected).toLocaleString('en-IN')}` : ''}
                         </div>
                       )}
                       <div className="mt-2 flex items-center gap-2">
-                        <span className={clsx('rounded px-1.5 py-[1px] text-[11.5px] font-semibold', a?.kind === 'agent' ? 'bg-agent/10 text-agent' : 'bg-[#F2F4F8] text-[#55688B]')}>
+                        <span className={clsx('rounded px-1.5 py-[1px] text-[11.5px] font-semibold', a?.kind === 'agent' ? 'bg-agent/10 text-agent' : 'bg-soft text-ink2')}>
                           {a ? `${a.kind === 'agent' ? 'AI · ' : ''}${a.display_name}` : 'Not assigned'}
                         </span>
                         {canMove(t) && (
@@ -113,7 +113,7 @@ export default function Tasks() {
                             aria-label={`Move ${t.title}`}
                             value={t.status}
                             onChange={(e) => move(t, e.target.value as Status)}
-                            className="ml-auto max-w-[8.5rem] rounded border border-line bg-white px-1 py-0.5 text-[12px]"
+                            className="ml-auto max-w-[8.5rem] rounded border border-line bg-surface px-1 py-0.5 text-[12px]"
                           >
                             {COLUMNS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                           </select>

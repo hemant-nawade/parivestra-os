@@ -97,7 +97,7 @@ export default function Deals() {
                   <th className="pb-2">Status</th>
                 </tr>
               </thead>
-              <tbody className="text-[13px] text-[#40506B]">
+              <tbody className="text-[13px] text-ink2">
                 {rows.map((d) => (
                   <tr key={d.id} className="border-b border-line/60 last:border-0">
                     <td className="py-2 pr-2 font-semibold text-navy">{partyName(d.brand_id)}</td>
@@ -123,7 +123,7 @@ export default function Deals() {
                               setErr(error);
                             }
                           }}
-                          className="rounded border border-line bg-white px-1.5 py-0.5 text-[12.5px]"
+                          className="rounded border border-line bg-surface px-1.5 py-0.5 text-[12.5px]"
                         >
                           <option value="prospect">prospect</option>
                           <option value="live">live</option>

@@ -29,7 +29,7 @@ export default function Entities() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search by name…"
-        className="h-9 w-full max-w-sm rounded-lg border border-line bg-white px-3 text-[14px] outline-none focus:border-navy"
+        className="h-9 w-full max-w-sm rounded-lg border border-line bg-surface px-3 text-[14px] outline-none focus:border-navy"
       />
 
       <div className="flex gap-3.5">
@@ -65,7 +65,7 @@ export default function Entities() {
           {current && (
             <>
               {current.summary && (
-                <p className="mb-3 text-[13.5px] leading-relaxed text-[#3B4A62]">
+                <p className="mb-3 text-[13.5px] leading-relaxed text-ink2">
                   {current.summary}
                 </p>
               )}
@@ -77,7 +77,7 @@ export default function Entities() {
                     {(facts.data ?? []).map((f) => (
                       <tr key={f.id} className="border-b border-line/60 last:border-0">
                         <td className="w-[180px] py-2 pr-3 font-semibold text-navy">{f.label}</td>
-                        <td className="py-2 pr-3 text-[#40506B]">{f.value}</td>
+                        <td className="py-2 pr-3 text-ink2">{f.value}</td>
                         <td className="py-2 text-right text-[11px] text-muted">
                           {f.source_note ?? (f.doc_id ? 'doc' : '—')}
                         </td>

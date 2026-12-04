@@ -49,7 +49,7 @@ export default function Improvement() {
                 <th className="pb-2 text-right">Change</th>
               </tr>
             </thead>
-            <tbody className="text-[13px] text-[#40506B]">
+            <tbody className="text-[13px] text-ink2">
               {(perf.data ?? []).map((p) => (
                 <tr key={`${p.actor_id}-${p.metric}`} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2 font-semibold text-navy">{p.display_name}</td>
@@ -97,11 +97,11 @@ export default function Improvement() {
                     {d.evidenceN} runs · {pct(d.avgAccuracy)} accuracy
                   </span>
                 </div>
-                <p className="text-[13.5px] leading-relaxed text-[#3B4A62]">{d.note}</p>
+                <p className="text-[13.5px] leading-relaxed text-ink2">{d.note}</p>
                 <div className="mt-2.5 flex gap-2">
                   <button
                     type="button"
-                    className="rounded-md bg-navy px-3 py-1.5 disabled:opacity-50 text-[12px] font-semibold text-white"
+                    className="rounded-md bg-accent px-3 py-1.5 disabled:opacity-50 text-[12px] font-semibold text-white"
                     disabled={!isLeadOrAdmin}
                     title={isLeadOrAdmin ? undefined : 'Only a lead or admin can approve'}
                     onClick={async () => {
@@ -118,7 +118,7 @@ export default function Improvement() {
                   </button>
                   <button
                     type="button"
-                    className="rounded-md border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-[#44546E]"
+                    className="rounded-md border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-ink2"
                     onClick={() => setDismissed((x) => [...x, `${d.actorId}:${d.metric}`])}
                   >
                     Dismiss
@@ -138,7 +138,7 @@ export default function Improvement() {
             {(notes.data ?? []).map((n) => (
               <li key={n.id} className="py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[11px] font-bold text-[#55688B]">
+                  <span className="rounded bg-soft px-1.5 py-[2px] text-[11px] font-bold text-ink2">
                     {n.scope}
                   </span>
                   <span className="text-[11.5px] text-muted">
@@ -149,7 +149,7 @@ export default function Improvement() {
                     used {usage.data?.[n.id] ?? 0}× · {n.evidence_n} runs
                   </span>
                 </div>
-                <p className="mt-1 text-[13.5px] leading-relaxed text-[#3B4A62]">{n.note}</p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-ink2">{n.note}</p>
               </li>
             ))}
           </ul>

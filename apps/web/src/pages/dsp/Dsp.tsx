@@ -28,7 +28,7 @@ export default function Dsp() {
       <div className="flex gap-1 overflow-x-auto border-b border-line pb-2">
         {([['media', '1. Best channels per industry'], ['opportunities', '2. New brands to approach'], ['campaigns', '3. Ad results']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] font-medium', tab === k ? 'bg-accent text-white' : 'text-[#55688B] hover:bg-canvas')}>
+            className={clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] font-medium', tab === k ? 'bg-accent text-white' : 'text-ink2 hover:bg-canvas')}>
             {l}
           </button>
         ))}
@@ -95,7 +95,7 @@ function MediaTab() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {m.channels.map((c) => <span key={c} className="rounded bg-canvas px-1.5 py-0.5 text-[12px] font-medium text-[#40506B]">{c}</span>)}
+                  {m.channels.map((c) => <span key={c} className="rounded bg-canvas px-1.5 py-0.5 text-[12px] font-medium text-ink2">{c}</span>)}
                 </div>
                 {m.reason && <p className="mt-1.5 text-[12.5px] text-muted">{m.reason}</p>}
                 {isLeadOrAdmin && m.status === 'suggested' && (
@@ -167,7 +167,7 @@ function OpportunitiesTab() {
                 <th className="pb-2 pr-2">Industry / brand</th><th className="pb-2 pr-2">Type</th><th className="pb-2 pr-2">Priority</th>
                 <th className="pb-2 pr-2">Possible value</th><th className="pb-2 pr-2">Status</th><th className="pb-2 text-right">Next step</th>
               </tr></thead>
-              <tbody className="text-[13px] text-[#40506B]">
+              <tbody className="text-[13px] text-ink2">
                 {(opps.data ?? []).map((o: Opportunity) => {
                   const mine = o.created_by === session?.user.id || o.owner_actor_id === session?.user.id;
                   return (
@@ -283,7 +283,7 @@ function CampaignsTab() {
                 <th className="pb-2 pr-2">Campaign</th><th className="pb-2 pr-2">Platform</th><th className="pb-2 pr-2">Spend</th>
                 <th className="pb-2 pr-2">Sales</th><th className="pb-2 pr-2">Revenue</th><th className="pb-2 pr-2">Return (planned)</th><th className="pb-2 pr-2">Status</th><th className="pb-2" />
               </tr></thead>
-              <tbody className="text-[13px] text-[#40506B]">
+              <tbody className="text-[13px] text-ink2">
                 {all.map((c) => (
                   <tr key={c.id} className="border-b border-line/60 last:border-0">
                     <td className="py-2 pr-2"><div className="font-semibold text-navy">{c.name}</div><div className="text-[11.5px] text-muted">{partyName(c.brand_id)}</div></td>

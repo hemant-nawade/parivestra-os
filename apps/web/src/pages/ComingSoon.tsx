@@ -22,7 +22,7 @@ export default function ComingSoon() {
 
       <div className="grid gap-3.5 md:grid-cols-2">
         <Card title="What it will do">
-          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[13.5px] text-[#40506B]">
+          <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[13.5px] text-ink2">
             {(m.plan ?? []).map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -43,7 +43,7 @@ export default function ComingSoon() {
       </div>
 
       <Card title="Already available from Core">
-        <p className="text-[13.5px] leading-relaxed text-[#40506B]">
+        <p className="text-[13.5px] leading-relaxed text-ink2">
           Login and roles, people and agents (<code>actors</code>), parties and deals (with <code>track</code> and{' '}
           <code>client_code</code>), the shared task board (<code>tasks</code>), <code>agent_runs</code>,{' '}
           <code>events</code>, and <code>callLLM()</code> for the Unsloth model. Build on these IDs; do not create

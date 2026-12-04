@@ -7,7 +7,7 @@ export function Card({
   title, right, children, className,
 }: { title?: string; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={clsx('rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(11,22,40,0.04)]', className)}>
+    <section className={clsx('rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(11,22,40,0.04)]', className)}>
       {title && (
         <header className="mb-3 flex items-center">
           <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
@@ -23,8 +23,8 @@ export function Stat({
   label, value, sub, tone,
 }: { label: string; value: string; sub?: string; tone?: 'ok' | 'warn' | 'bad' }) {
   return (
-    <div className="min-w-[150px] flex-1 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(11,22,40,0.04)]">
-      <div className="text-[13px] font-medium text-[#4A5873]">{niceLabel(label)}</div>
+    <div className="min-w-[150px] flex-1 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(11,22,40,0.04)]">
+      <div className="text-[13px] font-medium text-ink2">{niceLabel(label)}</div>
       <div className="mt-1.5 text-[26px] font-bold leading-none tracking-tight">{value}</div>
       {sub && (
         <div
