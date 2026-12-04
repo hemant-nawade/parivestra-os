@@ -22,14 +22,14 @@ export default function Dsp() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">DSP · Media & opportunity map</h1>
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-[13.5px] text-muted">
           A separate flow: which media fits which industry, and which brands in related industries we should be selling to.
         </p>
       </div>
       <div className="flex gap-1 overflow-x-auto border-b border-line pb-2">
         {([['media', 'Media mapping'], ['opportunities', 'Opportunity mapping'], ['campaigns', 'Campaigns & ROAS']] as const).map(([k, l]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-[12.5px] font-medium', tab === k ? 'bg-navy text-white' : 'text-[#55688B] hover:bg-canvas')}>
+            className={clsx('whitespace-nowrap rounded-md px-3 py-1.5 text-[14px] font-medium', tab === k ? 'bg-navy text-white' : 'text-[#55688B] hover:bg-canvas')}>
             {l}
           </button>
         ))}
@@ -79,7 +79,7 @@ function MediaTab() {
           <Button type="submit" disabled={busy !== null || !channels.trim()}>Save</Button>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={ai}>{busy === 'ai' ? 'Thinking…' : '✦ Suggest with AI'}</Button>
         </form>
-        {aiNote && <p className="mt-2 rounded-lg bg-agent/10 p-2 text-[11.5px] text-agent">{aiNote}</p>}
+        {aiNote && <p className="mt-2 rounded-lg bg-agent/10 p-2 text-[13px] text-agent">{aiNote}</p>}
         {err !== null && <div className="mt-2"><ErrorBox error={err} /></div>}
       </Card>
 
@@ -89,20 +89,20 @@ function MediaTab() {
             {(map.data ?? []).map((m) => (
               <div key={m.id} className="rounded-lg border border-line p-3">
                 <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-[12.5px] font-semibold text-navy">{m.industry}</span>
+                  <span className="text-[14px] font-semibold text-navy">{m.industry}</span>
                   <span className="ml-auto flex gap-1">
                     {m.source === 'ai' && <Badge tone="agent">AI</Badge>}
                     <Badge tone={m.status === 'approved' ? 'ok' : m.status === 'rejected' ? 'bad' : 'warn'}>{m.status}</Badge>
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {m.channels.map((c) => <span key={c} className="rounded bg-canvas px-1.5 py-0.5 text-[10.5px] font-medium text-[#40506B]">{c}</span>)}
+                  {m.channels.map((c) => <span key={c} className="rounded bg-canvas px-1.5 py-0.5 text-[12px] font-medium text-[#40506B]">{c}</span>)}
                 </div>
-                {m.reason && <p className="mt-1.5 text-[11px] text-muted">{m.reason}</p>}
+                {m.reason && <p className="mt-1.5 text-[12.5px] text-muted">{m.reason}</p>}
                 {isLeadOrAdmin && m.status === 'suggested' && (
                   <div className="mt-2 flex gap-1.5">
-                    <Button className="!px-2 !py-1 !text-[11px]" onClick={async () => { try { await decideMediaFit(m.id, 'approved'); map.refetch(); } catch (x) { setErr(x); } }}>Approve</Button>
-                    <Button variant="ghost" className="!px-2 !py-1 !text-[11px]" onClick={async () => { try { await decideMediaFit(m.id, 'rejected'); map.refetch(); } catch (x) { setErr(x); } }}>Reject</Button>
+                    <Button className="!px-2 !py-1 !text-[12.5px]" onClick={async () => { try { await decideMediaFit(m.id, 'approved'); map.refetch(); } catch (x) { setErr(x); } }}>Approve</Button>
+                    <Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={async () => { try { await decideMediaFit(m.id, 'rejected'); map.refetch(); } catch (x) { setErr(x); } }}>Reject</Button>
                   </div>
                 )}
               </div>
@@ -142,13 +142,13 @@ function OpportunitiesTab() {
           <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
             {(gaps.data ?? []).map((g) => (
               <div key={g.industry} className="rounded-lg border border-line p-3">
-                <div className="flex items-center"><span className="text-[12.5px] font-semibold text-navy">{g.industry}</span>
-                  <span className="ml-auto text-[10.5px] text-muted">{g.brands_with_deal}/{g.brands_total} brands with a deal</span></div>
-                {g.open_brands.length === 0 ? <p className="mt-1.5 text-[11px] text-ok">Every known brand is covered.</p> : (
+                <div className="flex items-center"><span className="text-[14px] font-semibold text-navy">{g.industry}</span>
+                  <span className="ml-auto text-[12px] text-muted">{g.brands_with_deal}/{g.brands_total} brands with a deal</span></div>
+                {g.open_brands.length === 0 ? <p className="mt-1.5 text-[12.5px] text-ok">Every known brand is covered.</p> : (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {g.open_brands.map((b, i) => (
                       <button key={b} onClick={() => setOpen({ industry: g.industry, party_id: g.open_brand_ids[i] })}
-                        className="rounded-full border border-accent/40 px-2 py-0.5 text-[11px] font-semibold text-accent hover:bg-accent/10">
+                        className="rounded-full border border-accent/40 px-2 py-0.5 text-[12.5px] font-semibold text-accent hover:bg-accent/10">
                         + {b}
                       </button>
                     ))}
@@ -160,22 +160,22 @@ function OpportunitiesTab() {
         )}
       </Card>
 
-      <Card title="Opportunities" right={<Button className="!px-2 !py-1 !text-[11px]" onClick={() => setOpen({})}>+ Opportunity</Button>}>
+      <Card title="Opportunities" right={<Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => setOpen({})}>+ Opportunity</Button>}>
         {(opps.data ?? []).length === 0 ? <Empty>No opportunities yet.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse">
-              <thead><tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-2">INDUSTRY / BRAND</th><th className="pb-2 pr-2">TYPE</th><th className="pb-2 pr-2">PRIORITY</th>
                 <th className="pb-2 pr-2">EST. VALUE</th><th className="pb-2 pr-2">STATUS</th><th className="pb-2 text-right">ACTION</th>
               </tr></thead>
-              <tbody className="text-[11.5px] text-[#40506B]">
+              <tbody className="text-[13px] text-[#40506B]">
                 {(opps.data ?? []).map((o: Opportunity) => {
                   const mine = o.created_by === session?.user.id || o.owner_actor_id === session?.user.id;
                   return (
                     <tr key={o.id} className="border-b border-line/60 last:border-0">
                       <td className="py-2 pr-2"><div className="font-semibold text-navy">{partyName(o.party_id) ?? o.industry}</div>
-                        <div className="text-[10px] text-muted">{o.industry}{o.source === 'gap' ? ' · from gap map' : ''}</div>
-                        {o.reason && <div className="max-w-xs text-[10.5px] text-muted">{o.reason}</div>}</td>
+                        <div className="text-[11.5px] text-muted">{o.industry}{o.source === 'gap' ? ' · from gap map' : ''}</div>
+                        {o.reason && <div className="max-w-xs text-[12px] text-muted">{o.reason}</div>}</td>
                       <td className="py-2 pr-2">{o.opportunity_type}</td>
                       <td className="py-2 pr-2"><Badge tone={PRIORITY_TONE[o.priority]}>{o.priority}</Badge></td>
                       <td className="py-2 pr-2 tabular-nums">{o.estimated_value != null ? inr(o.estimated_value) : '—'}</td>
@@ -183,13 +183,13 @@ function OpportunitiesTab() {
                       <td className="py-2 text-right">
                         <div className="flex justify-end gap-1.5">
                           {isLeadOrAdmin && ['new', 'review'].includes(o.status) && (
-                            <Button variant="ghost" className="!px-2 !py-1 !text-[11px]" onClick={() => act(() => setOpportunityStatus(o.id, 'approved'))}>Approve</Button>
+                            <Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={() => act(() => setOpportunityStatus(o.id, 'approved'))}>Approve</Button>
                           )}
                           {(isLeadOrAdmin || mine) && ['new', 'review', 'approved'].includes(o.status) && (
-                            <Button className="!px-2 !py-1 !text-[11px]" onClick={() => act(() => convertOpportunity(o.id))}>→ Task</Button>
+                            <Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => act(() => convertOpportunity(o.id))}>→ Task</Button>
                           )}
                           {(isLeadOrAdmin || mine) && !['converted', 'dropped'].includes(o.status) && (
-                            <Button variant="danger" className="!px-2 !py-1 !text-[11px]" onClick={() => act(() => setOpportunityStatus(o.id, 'dropped'))}>Drop</Button>
+                            <Button variant="danger" className="!px-2 !py-1 !text-[12.5px]" onClick={() => act(() => setOpportunityStatus(o.id, 'dropped'))}>Drop</Button>
                           )}
                         </div>
                       </td>
@@ -276,18 +276,18 @@ function CampaignsTab() {
         <Stat label="REVENUE" value={inr(revenue)} />
         <Stat label="BLENDED ROAS" value={spend > 0 ? `${(revenue / spend).toFixed(2)}x` : '—'} tone={spend > 0 && revenue / spend >= 3 ? 'ok' : 'warn'} />
       </div>
-      <Card title="Campaigns" right={<Button className="!px-2 !py-1 !text-[11px]" onClick={() => setAdding(true)}>+ Campaign</Button>}>
+      <Card title="Campaigns" right={<Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => setAdding(true)}>+ Campaign</Button>}>
         {all.length === 0 ? <Empty>No campaigns yet.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse">
-              <thead><tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-2">CAMPAIGN</th><th className="pb-2 pr-2">PLATFORM</th><th className="pb-2 pr-2">SPEND</th>
                 <th className="pb-2 pr-2">CONV.</th><th className="pb-2 pr-2">REVENUE</th><th className="pb-2 pr-2">ROAS (PLAN)</th><th className="pb-2 pr-2">STATUS</th><th className="pb-2" />
               </tr></thead>
-              <tbody className="text-[11.5px] text-[#40506B]">
+              <tbody className="text-[13px] text-[#40506B]">
                 {all.map((c) => (
                   <tr key={c.id} className="border-b border-line/60 last:border-0">
-                    <td className="py-2 pr-2"><div className="font-semibold text-navy">{c.name}</div><div className="text-[10px] text-muted">{partyName(c.brand_id)}</div></td>
+                    <td className="py-2 pr-2"><div className="font-semibold text-navy">{c.name}</div><div className="text-[11.5px] text-muted">{partyName(c.brand_id)}</div></td>
                     <td className="py-2 pr-2 capitalize">{c.platform}</td>
                     <td className="py-2 pr-2 tabular-nums">{inr(c.spend)}</td>
                     <td className="py-2 pr-2 tabular-nums">{c.conversions}</td>
@@ -297,14 +297,14 @@ function CampaignsTab() {
                       <span className="text-muted"> ({c.expected_roas != null ? `${c.expected_roas}x` : '—'})</span>
                     </td>
                     <td className="py-2 pr-2"><Badge tone={c.status === 'active' ? 'ok' : c.status === 'paused' ? 'warn' : 'muted'}>{c.status}</Badge></td>
-                    <td className="py-2 text-right"><Button variant="ghost" className="!px-2 !py-1 !text-[11px]" onClick={() => setEditing(c)}>Update</Button></td>
+                    <td className="py-2 text-right"><Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={() => setEditing(c)}>Update</Button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="mt-3 text-[10.5px] text-muted">Numbers are entered by hand in V1. Google / Meta read-only sync comes later. Ending a campaign scores its planned ROAS on the feedback loop.</p>
+        <p className="mt-3 text-[12px] text-muted">Numbers are entered by hand in V1. Google / Meta read-only sync comes later. Ending a campaign scores its planned ROAS on the feedback loop.</p>
       </Card>
       <CampaignModal open={adding} onClose={() => setAdding(false)} onSaved={camps.refetch}
         brands={(parties.data ?? []).filter((p) => p.tags.includes('brand'))} deals={deals.data ?? []} />

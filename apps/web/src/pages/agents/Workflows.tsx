@@ -35,7 +35,7 @@ export default function Workflows() {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Agents, humans & workflows</h1>
-          <p className="mt-0.5 text-[12px] text-muted">
+          <p className="mt-0.5 text-[13.5px] text-muted">
             Build a process once: which agent or person does each step, and where a human must approve. Every step becomes a task on the board.
           </p>
         </div>
@@ -43,7 +43,7 @@ export default function Workflows() {
       </div>
       {err !== null && <ErrorBox error={err} />}
 
-      <div className="flex flex-wrap gap-3 text-[12px]">
+      <div className="flex flex-wrap gap-3 text-[13.5px]">
         <Badge tone="agent">{active} running</Badge>
         <Badge tone="warn">{waiting} waiting for approval</Badge>
         <Badge tone="muted">{(workflows.data ?? []).length} workflows</Badge>
@@ -52,13 +52,13 @@ export default function Workflows() {
       <div className="grid gap-3.5 lg:grid-cols-2">
         {(workflows.data ?? []).map((w) => (
           <Card key={w.id} title={w.name} right={<Badge tone={w.active ? 'ok' : 'muted'}>{w.active ? 'Active' : 'Off'}</Badge>}>
-            {w.description && <p className="mb-2.5 text-[11.5px] text-muted">{w.description}</p>}
+            {w.description && <p className="mb-2.5 text-[13px] text-muted">{w.description}</p>}
             <ol className="flex flex-col gap-1.5">
               {w.workflow_steps.map((s) => {
                 const a = actorById(s.actor_id);
                 return (
-                  <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[11.5px]">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-white">{s.position}</span>
+                  <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[13px]">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[11.5px] font-bold text-white">{s.position}</span>
                     <span className="font-semibold text-navy">{s.title}</span>
                     <span className="ml-auto flex items-center gap-1.5">
                       <Badge tone={s.actor_kind === 'agent' ? 'agent' : 'muted'}>{a ? a.display_name : s.actor_kind === 'agent' ? 'any agent' : 'any person'}</Badge>
@@ -87,8 +87,8 @@ export default function Workflows() {
             {(runs.data ?? []).map((r) => (
               <div key={r.id} className="py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12.5px] font-semibold text-navy">{r.subject}</span>
-                  <span className="text-[11px] text-muted">· {wfById(r.workflow_id)?.name ?? 'workflow'} · {sinceLabel(r.started_at)}</span>
+                  <span className="text-[14px] font-semibold text-navy">{r.subject}</span>
+                  <span className="text-[12.5px] text-muted">· {wfById(r.workflow_id)?.name ?? 'workflow'} · {sinceLabel(r.started_at)}</span>
                   <span className="ml-auto"><Badge tone={RUN_TONE[r.status]}>{r.status.replace('_', ' ')}</Badge></span>
                 </div>
                 <div className="mt-1.5 flex flex-col gap-1">
@@ -99,15 +99,15 @@ export default function Workflows() {
                     const canDecide = st.status === 'waiting_approval' && st.assignee_actor_id !== session?.user.id &&
                       (profile?.role === 'admin' || profile?.role === (def?.approver_role ?? 'lead'));
                     return (
-                      <div key={st.id} className="flex flex-wrap items-center gap-2 text-[11.5px]">
+                      <div key={st.id} className="flex flex-wrap items-center gap-2 text-[13px]">
                         <span className="w-5 text-center font-bold text-muted">{st.position}</span>
                         <span>{def?.title ?? 'step'}</span>
                         {a && <ActorChip name={a.display_name} kind={a.kind} />}
                         <Badge tone={STEP_TONE[st.status]}>{st.status.replace('_', ' ')}</Badge>
                         {st.output && <span className="text-muted">“{st.output}”</span>}
                         <span className="ml-auto flex gap-1.5">
-                          {canComplete && <Button variant="ghost" className="!px-2 !py-1 !text-[11px]" onClick={() => setActing({ run: r, step: st, mode: 'complete' })}>Mark done</Button>}
-                          {canDecide && <Button className="!px-2 !py-1 !text-[11px]" onClick={() => setActing({ run: r, step: st, mode: 'decide' })}>Review</Button>}
+                          {canComplete && <Button variant="ghost" className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'complete' })}>Mark done</Button>}
+                          {canDecide && <Button className="!px-2 !py-1 !text-[12.5px]" onClick={() => setActing({ run: r, step: st, mode: 'decide' })}>Review</Button>}
                         </span>
                       </div>
                     );
@@ -177,7 +177,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
           {steps.map((s, i) => (
             <div key={i} className="rounded-lg border border-line p-2.5">
               <div className="mb-2 flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[10px] font-bold text-white">{i + 1}</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-navy text-[11.5px] font-bold text-white">{i + 1}</span>
                 <Input value={s.title} onChange={(e) => set(i, { title: e.target.value })} placeholder="What happens in this step" />
                 {steps.length > 1 && <button type="button" className="text-[16px] text-muted hover:text-bad" onClick={() => setSteps(steps.filter((_, j) => j !== i))}>×</button>}
               </div>
@@ -190,7 +190,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
                   <option value="">{s.actor_kind === 'agent' ? 'Any agent' : 'Anyone'}</option>
                   {actors.filter((a) => a.kind === s.actor_kind).map((a) => <option key={a.id} value={a.id}>{a.display_name}</option>)}
                 </Select>
-                <label className="flex items-center gap-2 text-[11.5px] text-[#40506B]">
+                <label className="flex items-center gap-2 text-[13px] text-[#40506B]">
                   <input type="checkbox" checked={s.requires_approval} onChange={(e) => set(i, { requires_approval: e.target.checked })} />
                   Needs human approval
                 </label>
@@ -205,7 +205,7 @@ function Builder({ open, onClose, actors, createdBy, onSaved }: {
             </div>
           ))}
           <Button type="button" variant="ghost" onClick={() => setSteps([...steps, { ...blank }])}>+ Add step</Button>
-          <p className="text-[10.5px] text-muted">Rule: anything that messages a client or moves money needs a human approval step.</p>
+          <p className="text-[12px] text-muted">Rule: anything that messages a client or moves money needs a human approval step.</p>
         </div>
         {error !== null && <ErrorBox error={error} />}
         <Button type="submit" disabled={busy}>Save workflow</Button>
@@ -249,7 +249,7 @@ function ActModal({ acting, onClose, onSaved }: {
   return (
     <Modal open={!!acting} title={acting?.mode === 'decide' ? 'Review step' : 'Mark step done'} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        {acting?.step.output && <p className="rounded-lg bg-canvas p-2.5 text-[12px]">Output: “{acting.step.output}”</p>}
+        {acting?.step.output && <p className="rounded-lg bg-canvas p-2.5 text-[13.5px]">Output: “{acting.step.output}”</p>}
         <div>
           <Label>{acting?.mode === 'decide' ? 'NOTE (WHY)' : 'WHAT WAS PRODUCED'}</Label>
           <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={acting?.mode === 'decide' ? 'Optional' : 'e.g. 5 leads found'} />
@@ -263,7 +263,7 @@ function ActModal({ acting, onClose, onSaved }: {
         ) : (
           <Button onClick={() => run()}>Done</Button>
         )}
-        <p className="text-[10.5px] text-muted">Approving or rejecting an agent's step is scored on the Brain's feedback loop.</p>
+        <p className="text-[12px] text-muted">Approving or rejecting an agent's step is scored on the Brain's feedback loop.</p>
       </div>
     </Modal>
   );

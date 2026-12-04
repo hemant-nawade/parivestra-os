@@ -29,7 +29,7 @@ export default function Insights() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Insights</h1>
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-[13.5px] text-muted">
           Har insight ke saath uska evidence aur rupee value. Source nahi to claim nahi — ye
           database mein enforce hai.
         </p>
@@ -55,16 +55,16 @@ export default function Insights() {
             <li key={i.id} className="rounded-lg border border-line bg-white p-3">
               <div className="flex items-center gap-2">
                 <span
-                  className={`rounded px-1.5 py-[2px] text-[9.5px] font-bold ${
+                  className={`rounded px-1.5 py-[2px] text-[11px] font-bold ${
                     CATEGORY_STYLE[i.category] ?? 'bg-[#F2F4F8] text-[#55688B]'
                   }`}
                 >
                   {i.category}
                 </span>
-                {i.module && <span className="text-[10px] text-muted">{i.module}</span>}
+                {i.module && <span className="text-[11.5px] text-muted">{i.module}</span>}
                 {i.rupee_value !== null && (
                   <span
-                    className={`ml-auto text-[11.5px] font-bold tabular-nums ${
+                    className={`ml-auto text-[13px] font-bold tabular-nums ${
                       i.rupee_value >= 0 ? 'text-ok' : 'text-bad'
                     }`}
                   >
@@ -74,12 +74,12 @@ export default function Insights() {
                 )}
               </div>
 
-              <p className="mt-1.5 text-[12.5px] font-semibold leading-snug">{i.headline}</p>
+              <p className="mt-1.5 text-[14px] font-semibold leading-snug">{i.headline}</p>
               {i.detail && (
-                <p className="mt-1 text-[11.5px] leading-relaxed text-[#3B4A62]">{i.detail}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-[#3B4A62]">{i.detail}</p>
               )}
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/70 pt-2 text-[9.8px] text-muted">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/70 pt-2 text-[11px] text-muted">
                 <span>
                   Evidence ·{' '}
                   {(evidence.data?.[i.id] ?? []).map((e) => e.ref_label).join(' · ') || 'loading…'}

@@ -18,7 +18,7 @@ export default function FeedbackLoop() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Feedback loop</h1>
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-[13.5px] text-muted">
           Har kaam pe jo socha tha vs jo hua. Score database mein banta hai, yahan sirf dikhta hai.
         </p>
       </div>
@@ -55,7 +55,7 @@ export default function FeedbackLoop() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+                <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                   <th className="pb-2 pr-2">WHO</th>
                   <th className="pb-2 pr-2">SUBJECT</th>
                   <th className="pb-2 pr-2">METRIC</th>
@@ -66,14 +66,14 @@ export default function FeedbackLoop() {
                   <th className="pb-2 text-right">WHEN</th>
                 </tr>
               </thead>
-              <tbody className="text-[11.5px] text-[#40506B]">
+              <tbody className="text-[13px] text-[#40506B]">
                 {rows.map((r) => (
                   <tr key={r.expectation_id} className="border-b border-line/60 last:border-0">
                     <td className="py-2 pr-2">
                       <ActorChip name={r.actor_name} kind={r.actor_kind} />
                     </td>
                     <td className="py-2 pr-2">
-                      <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[10px] font-semibold text-[#55688B]">
+                      <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[11.5px] font-semibold text-[#55688B]">
                         {r.subject_type}
                       </span>
                     </td>
@@ -90,7 +90,7 @@ export default function FeedbackLoop() {
                     <td className="py-2 pr-2 text-right">
                       <AccuracyPill value={r.accuracy} />
                     </td>
-                    <td className="py-2 text-right text-[10.5px] text-muted">
+                    <td className="py-2 text-right text-[12px] text-muted">
                       {sinceLabel(r.scored_at)}
                     </td>
                   </tr>
@@ -109,15 +109,15 @@ export default function FeedbackLoop() {
             {(open.data ?? []).slice(0, 10).map((o) => (
               <li key={o.id} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11.8px] font-semibold">
+                  <div className="text-[13.5px] font-semibold">
                     {o.metric} · <span className="font-normal text-muted">{o.subject_type}</span>
                   </div>
-                  <div className="text-[10px] text-muted">
+                  <div className="text-[11.5px] text-muted">
                     {o.actor} · expected{' '}
                     {o.expected_label ?? o.expected_value ?? '—'}
                   </div>
                 </div>
-                <span className="shrink-0 text-[10.5px] text-muted">
+                <span className="shrink-0 text-[12px] text-muted">
                   open {sinceLabel(o.created_at)}
                 </span>
               </li>

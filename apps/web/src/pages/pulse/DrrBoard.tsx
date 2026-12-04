@@ -25,7 +25,7 @@ export default function DrrBoard() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Pulse · DRR Board</h1>
-        <p className="mt-0.5 text-[12px] text-muted">Current-month revenue pace against each live deal's monthly target.</p>
+        <p className="mt-0.5 text-[13.5px] text-muted">Current-month revenue pace against each live deal's monthly target.</p>
       </div>
       {board.error !== null && <ErrorBox error={board.error} />}
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
@@ -45,12 +45,12 @@ export default function DrrBoard() {
         {board.loading && !board.data ? <Empty>Loading deal performance…</Empty> : rows.length === 0 ? <Empty>No live deals match these filters. Add a target to a live deal to start tracking.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] border-collapse">
-              <thead><tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <thead><tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-3">BRAND × PARTNER</th><th className="pb-2 pr-3">OWNER</th><th className="pb-2 pr-3">TARGET</th><th className="pb-2 pr-3">DAILY TARGET</th><th className="pb-2 pr-3">DRR</th><th className="pb-2 pr-3">PACE</th><th className="pb-2 pr-3">GAP</th><th className="pb-2 pr-3">REQUIRED DRR</th><th className="pb-2">PROJECTION</th>
               </tr></thead>
-              <tbody className="text-[11.5px] text-[#40506B]">
+              <tbody className="text-[13px] text-[#40506B]">
                 {rows.map((r) => <tr key={r.deal_id} className="border-b border-line/60 last:border-0">
-                  <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[9.5px] text-muted">{r.track}</div></td>
+                  <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[11px] text-muted">{r.track}</div></td>
                   <td className="py-2.5 pr-3">{r.owner_name}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.monthly_target)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.daily_target)}</td><td className="py-2.5 pr-3 tabular-nums font-semibold">{inr(r.drr)}</td>
                   <td className="py-2.5 pr-3"><Badge tone={COLOUR_TONE[r.colour]}>{r.colour === 'none' ? 'no target yet' : `${pct(r.pct_achieved)} · ${r.colour}`}</Badge></td>
                   <td className="py-2.5 pr-3 tabular-nums">{inr(r.gap)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.required_drr)}</td><td className="py-2.5 tabular-nums">{inr(r.projection)}</td>
@@ -60,7 +60,7 @@ export default function DrrBoard() {
           </div>
         )}
       </Card>
-      <p className="text-[10px] text-muted">DRR = confirmed revenue ÷ working days passed. Pace compares DRR with the monthly target's daily run rate. Pending reports are excluded until Finance/Lead/Admin confirms them.</p>
+      <p className="text-[11.5px] text-muted">DRR = confirmed revenue ÷ working days passed. Pace compares DRR with the monthly target's daily run rate. Pending reports are excluded until Finance/Lead/Admin confirms them.</p>
     </div>
   );
 }

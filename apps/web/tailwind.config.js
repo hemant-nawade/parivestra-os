@@ -12,7 +12,7 @@ export default {
         bad:    '#C1352B',
         canvas: '#F7F8FA',
         line:   '#E8EBF0',
-        muted:  '#8593A8',
+        muted:  '#5F6E85',
       },
       fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
     },

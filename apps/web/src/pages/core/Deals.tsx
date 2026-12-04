@@ -47,7 +47,7 @@ export default function Deals() {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Deals & parties</h1>
-          <p className="mt-0.5 text-[12px] text-muted">
+          <p className="mt-0.5 text-[13.5px] text-muted">
             One deal = one brand (who pays) × one partner (who delivers). Every tool hangs off these IDs.
           </p>
         </div>
@@ -87,7 +87,7 @@ export default function Deals() {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+                <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                   <th className="pb-2 pr-2">BRAND (DEMAND)</th>
                   <th className="pb-2 pr-2">PARTNER (SUPPLY)</th>
                   <th className="pb-2 pr-2">VIA</th>
@@ -98,7 +98,7 @@ export default function Deals() {
                   <th className="pb-2">STATUS</th>
                 </tr>
               </thead>
-              <tbody className="text-[11.5px] text-[#40506B]">
+              <tbody className="text-[13px] text-[#40506B]">
                 {rows.map((d) => (
                   <tr key={d.id} className="border-b border-line/60 last:border-0">
                     <td className="py-2 pr-2 font-semibold text-navy">{partyName(d.brand_id)}</td>
@@ -111,7 +111,7 @@ export default function Deals() {
                     <td className="py-2 pr-2">
                       <Badge tone={d.track === 'core' ? 'muted' : 'accent'}>{d.track}</Badge>
                     </td>
-                    <td className="py-2 pr-2 font-mono text-[11px]">{d.client_code ?? '—'}</td>
+                    <td className="py-2 pr-2 font-mono text-[12.5px]">{d.client_code ?? '—'}</td>
                     <td className="py-2">
                       {isLeadOrAdmin ? (
                         <select
@@ -124,7 +124,7 @@ export default function Deals() {
                               setErr(error);
                             }
                           }}
-                          className="rounded border border-line bg-white px-1.5 py-0.5 text-[11px]"
+                          className="rounded border border-line bg-white px-1.5 py-0.5 text-[12.5px]"
                         >
                           <option value="prospect">prospect</option>
                           <option value="live">live</option>
@@ -146,7 +146,7 @@ export default function Deals() {
       <Card title="Parties" right="a party is a client in one deal and a vendor in another">
         <div className="flex flex-wrap gap-2">
           {(parties.data ?? []).map((p) => (
-            <span key={p.id} className="rounded-lg border border-line px-2.5 py-1.5 text-[11.5px]">
+            <span key={p.id} className="rounded-lg border border-line px-2.5 py-1.5 text-[13px]">
               <b className="text-navy">{p.name}</b>
               <span className="ml-1.5 text-muted">{p.tags.join(', ') || 'untagged'}</span>
             </span>

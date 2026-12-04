@@ -43,8 +43,8 @@ export default function Login() {
         <div className="mb-5 flex items-center gap-2.5">
           <span className="h-[30px] w-[30px] rounded-lg bg-accent" />
           <div>
-            <div className="text-[15px] font-bold tracking-tight text-navy">Parivestra OS</div>
-            <div className="text-[11px] text-muted">People and agents moving revenue to target</div>
+            <div className="text-[17px] font-bold tracking-tight text-navy">Parivestra OS</div>
+            <div className="text-[12.5px] text-muted">People and agents moving revenue to target</div>
           </div>
         </div>
 
@@ -71,13 +71,13 @@ export default function Login() {
             />
           </div>
           {error !== null && <ErrorBox error={error} />}
-          {info && <p className="rounded-lg bg-ok/10 p-2.5 text-[11.5px] text-ok">{info}</p>}
+          {info && <p className="rounded-lg bg-ok/10 p-2.5 text-[13px] text-ok">{info}</p>}
           <Button type="submit" disabled={busy}>
             {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-[11.5px] text-muted">
+        <p className="mt-4 text-center text-[13px] text-muted">
           {mode === 'signin' ? 'Naya account?' : 'Account hai?'}{' '}
           <button
             type="button"
@@ -88,7 +88,7 @@ export default function Login() {
           </button>
         </p>
         {mode === 'signup' && (
-          <p className="mt-2 text-center text-[10.5px] text-muted">Pehla account automatically admin banta hai.</p>
+          <p className="mt-2 text-center text-[12px] text-muted">Pehla account automatically admin banta hai.</p>
         )}
       </div>
     </div>

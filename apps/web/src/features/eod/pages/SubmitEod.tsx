@@ -111,7 +111,7 @@ export default function SubmitEod() {
   if (step === 'processing') {
     return (
       <Card title="AI processing">
-        <div className="mb-3 text-[12.5px]" role="status">
+        <div className="mb-3 text-[14px]" role="status">
           Status: <Badge tone={failed ? 'bad' : 'agent'}>{proc?.status ?? 'queued'}</Badge>
           {!failed && !error && <span className="ml-2 text-muted">Waiting for the extraction service…</span>}
         </div>
@@ -134,16 +134,16 @@ export default function SubmitEod() {
     return (
       <div className="space-y-4">
         <Card title="1. Your original report" right={<Badge tone="ok">your input</Badge>}>
-          <pre className="whitespace-pre-wrap text-[13px]">{proc.original_text}</pre>
+          <pre className="whitespace-pre-wrap text-[14.5px]">{proc.original_text}</pre>
         </Card>
         <Card title="2. What the AI extracted" right={<Badge tone="agent">AI output · read only</Badge>}>
-          <p className="mb-2 text-[12px] text-muted">
+          <p className="mb-2 text-[13.5px] text-muted">
             Reported figures are claims, not confirmed. {ai.confidence !== null && `Model self-reported confidence: ${Math.round(ai.confidence * 100)}%.`}
           </p>
           {ai.missing_fields.length > 0 && (
-            <ul className="mb-2 list-disc pl-5 text-[12px] text-warn">{ai.missing_fields.map((m) => <li key={m}>{m}</li>)}</ul>
+            <ul className="mb-2 list-disc pl-5 text-[13.5px] text-warn">{ai.missing_fields.map((m) => <li key={m}>{m}</li>)}</ul>
           )}
-          <pre className="max-h-48 overflow-auto rounded bg-canvas p-2 text-[11.5px]">{JSON.stringify(ai.tasks, null, 2)}</pre>
+          <pre className="max-h-48 overflow-auto rounded bg-canvas p-2 text-[13px]">{JSON.stringify(ai.tasks, null, 2)}</pre>
         </Card>
         <Card title="3. Your corrected version" right={<Badge tone="ok">employee-corrected · this is what gets saved</Badge>}>
           <div className="space-y-3">
@@ -184,8 +184,8 @@ export default function SubmitEod() {
           <textarea className={inputCls} rows={6} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
       </div>
-      <h3 className="mb-2 mt-5 text-[13px] font-semibold">Task entries (optional with AI, required without)</h3>
-      {showErr && errs(false).entries && !text && <p role="alert" className="mb-2 text-[11px] font-semibold text-bad">{errs(false).entries}</p>}
+      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Task entries (optional with AI, required without)</h3>
+      {showErr && errs(false).entries && !text && <p role="alert" className="mb-2 text-[12.5px] font-semibold text-bad">{errs(false).entries}</p>}
       <div className="space-y-3">
         {entries.map((e, i) => (
           <EntryForm key={e.key} entry={e} errors={showErr ? entryErrs[i] : {}}
@@ -194,7 +194,7 @@ export default function SubmitEod() {
         ))}
       </div>
       <Button variant="ghost" className="mt-2" onClick={() => setEntries([...entries, emptyEntry()])}>Add a task entry</Button>
-      <h3 className="mb-2 mt-5 text-[13px] font-semibold">Blockers</h3>
+      <h3 className="mb-2 mt-5 text-[14.5px] font-semibold">Blockers</h3>
       {blockers.map((b, i) => (
         <div key={i} className="mb-2 flex gap-2">
           <Input value={b} aria-label={`Blocker ${i + 1}`} onChange={(e) => setBlockers(blockers.map((x, j) => (j === i ? e.target.value : x)))} />
@@ -207,7 +207,7 @@ export default function SubmitEod() {
         <Button onClick={processWithAi} disabled={busy}>Process with AI</Button>
         <Button variant="ghost" onClick={saveWithoutAi} disabled={busy}>Save without AI</Button>
       </div>
-      <p className="mt-2 text-[11px] text-muted">Your draft is stored in this browser until you submit.</p>
+      <p className="mt-2 text-[12.5px] text-muted">Your draft is stored in this browser until you submit.</p>
     </Card>
   );
 }

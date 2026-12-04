@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/core/auth';
 import { AccuracyPill, Card, Empty, ErrorBox } from '@/components/ui';
 import {
   draftNotesFromBias,
@@ -16,6 +18,8 @@ export default function Improvement() {
   const notes = useQuery(fetchNotes);
   const usage = useQuery(fetchNoteUsage);
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const [err, setErr] = useState<unknown>(null);
+  const { session, isLeadOrAdmin } = useAuth();
 
   if (perf.error) return <ErrorBox error={perf.error} />;
 
@@ -27,7 +31,7 @@ export default function Improvement() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Improvement</h1>
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-[13.5px] text-muted">
           Score se seekh nikalti hai, lead approve karta hai, phir wo seekh agle run ke context
           mein jaati hai.
         </p>
@@ -39,7 +43,7 @@ export default function Improvement() {
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-2">ACTOR</th>
                 <th className="pb-2 pr-2">KIND</th>
                 <th className="pb-2 pr-2">METRIC</th>
@@ -48,7 +52,7 @@ export default function Improvement() {
                 <th className="pb-2 text-right">CHANGE</th>
               </tr>
             </thead>
-            <tbody className="text-[11.5px] text-[#40506B]">
+            <tbody className="text-[13px] text-[#40506B]">
               {(perf.data ?? []).map((p) => (
                 <tr key={`${p.actor_id}-${p.metric}`} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2 font-semibold text-navy">{p.display_name}</td>
@@ -74,6 +78,7 @@ export default function Improvement() {
         )}
       </Card>
 
+      {err !== null && <ErrorBox error={err} />}
       <Card
         title="Suggested notes"
         right="drafted from the scores · a lead approves before these reach any run"
@@ -88,30 +93,35 @@ export default function Improvement() {
                 className="rounded-lg border border-accent/25 bg-accent/[0.04] p-3"
               >
                 <div className="mb-1.5 flex items-center gap-2">
-                  <span className="rounded bg-agent/10 px-1.5 py-[2px] text-[9.5px] font-bold text-agent">
+                  <span className="rounded bg-agent/10 px-1.5 py-[2px] text-[11px] font-bold text-agent">
                     {d.scope}
                   </span>
-                  <span className="ml-auto text-[10.5px] text-muted">
+                  <span className="ml-auto text-[12px] text-muted">
                     {d.evidenceN} runs · {pct(d.avgAccuracy)} accuracy
                   </span>
                 </div>
-                <p className="text-[11.8px] leading-relaxed text-[#3B4A62]">{d.note}</p>
+                <p className="text-[13.5px] leading-relaxed text-[#3B4A62]">{d.note}</p>
                 <div className="mt-2.5 flex gap-2">
                   <button
                     type="button"
-                    className="rounded-md bg-navy px-3 py-1.5 text-[10.5px] font-semibold text-white"
-                    onClick={() =>
-                      alert(
-                        'Approve karne ke liye lead role chahiye. Insert improvement_notes se hoga — ' +
-                          'write policy lead/admin pe hai.'
-                      )
-                    }
+                    className="rounded-md bg-navy px-3 py-1.5 disabled:opacity-50 text-[12px] font-semibold text-white"
+                    disabled={!isLeadOrAdmin}
+                    title={isLeadOrAdmin ? undefined : 'Only a lead or admin can approve'}
+                    onClick={async () => {
+                      setErr(null);
+                      const { error } = await supabase.from('improvement_notes').insert({
+                        actor_id: d.actorId, scope: d.scope, note: d.note,
+                        evidence_n: d.evidenceN, avg_accuracy: d.avgAccuracy, created_by: session?.user.id,
+                      });
+                      if (error) setErr(error);
+                      else { setDismissed((x) => [...x, `${d.actorId}:${d.metric}`]); notes.refetch(); }
+                    }}
                   >
                     Approve as note
                   </button>
                   <button
                     type="button"
-                    className="rounded-md border border-line bg-white px-3 py-1.5 text-[10.5px] font-semibold text-[#44546E]"
+                    className="rounded-md border border-line bg-white px-3 py-1.5 text-[12px] font-semibold text-[#44546E]"
                     onClick={() => setDismissed((x) => [...x, `${d.actorId}:${d.metric}`])}
                   >
                     Dismiss
@@ -131,18 +141,18 @@ export default function Improvement() {
             {(notes.data ?? []).map((n) => (
               <li key={n.id} className="py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[9.5px] font-bold text-[#55688B]">
+                  <span className="rounded bg-[#F2F4F8] px-1.5 py-[2px] text-[11px] font-bold text-[#55688B]">
                     {n.scope}
                   </span>
-                  <span className="text-[10px] text-muted">
+                  <span className="text-[11.5px] text-muted">
                     {n.actor_id ? 'specific actor' : 'everyone'}
                     {n.actor_kind ? ` · ${n.actor_kind}s only` : ''}
                   </span>
-                  <span className="ml-auto text-[10.5px] text-muted">
+                  <span className="ml-auto text-[12px] text-muted">
                     used {usage.data?.[n.id] ?? 0}× · {n.evidence_n} runs
                   </span>
                 </div>
-                <p className="mt-1 text-[11.8px] leading-relaxed text-[#3B4A62]">{n.note}</p>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-[#3B4A62]">{n.note}</p>
               </li>
             ))}
           </ul>

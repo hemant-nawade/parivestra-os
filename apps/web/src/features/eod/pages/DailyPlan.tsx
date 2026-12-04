@@ -56,7 +56,7 @@ export default function DailyPlan() {
       <Card title="My tasks" right="Status changes happen on the Core task board">
         {tasks.loading ? <Loading what="tasks" /> : tasks.error ? <ErrorBox error={tasks.error} retry={tasks.refetch} /> :
           !tasks.data?.length ? <Empty>No tasks yet. Plan your first task above.</Empty> : (
-            <div className="overflow-x-auto"><table className="w-full text-left text-[12.5px]">
+            <div className="overflow-x-auto"><table className="w-full text-left text-[14px]">
               <thead className="text-muted"><tr><th className="py-1">Task</th><th>Status</th><th>Deadline</th><th>Metric</th><th>Baseline</th><th>Expected</th><th>Actual</th></tr></thead>
               <tbody>{tasks.data.map((t) => (
                 <tr key={t.id} className="border-t border-line">

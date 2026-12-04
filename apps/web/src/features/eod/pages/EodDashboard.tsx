@@ -27,7 +27,7 @@ export default function EodDashboard() {
   return (
     <div className="space-y-4">
       <Card title={`EOD for ${today}`} right={name}>
-        <div className="flex items-center gap-3 text-[13px]">
+        <div className="flex items-center gap-3 text-[14.5px]">
           Submission: {d.report ? <Badge tone="ok">submitted</Badge> : <Badge tone="warn">not submitted</Badge>}
           <Link className="ml-auto font-semibold text-accent" to="/eod/submit">{d.report ? 'Submit another version' : 'Submit EOD'}</Link>
         </div>
@@ -40,14 +40,14 @@ export default function EodDashboard() {
       </div>
       <Card title="Outstanding blockers" right={<Link to="/eod/blockers">All blockers</Link>}>
         {d.blockers.length === 0 ? <Empty>No open blockers.</Empty> : (
-          <ul className="space-y-1.5 text-[13px]">
+          <ul className="space-y-1.5 text-[14.5px]">
             {d.blockers.map((b) => <li key={b.id}><Badge tone="warn">P{b.priority}</Badge> {b.description}</li>)}
           </ul>
         )}
       </Card>
       <Card title="Recent EOD submissions" right={<Link to="/eod/history">History</Link>}>
         {d.recent.length === 0 ? <Empty>Nothing submitted in the last 14 days.</Empty> : (
-          <ul className="divide-y divide-line text-[13px]">
+          <ul className="divide-y divide-line text-[14.5px]">
             {d.recent.slice(0, 7).map((r) => (
               <li key={r.id} className="py-2"><Link className="font-semibold" to={`/eod/history?open=${r.id}`}>{r.report_date}</Link>
                 <span className="ml-2 text-muted">{r.body.slice(0, 90)}</span></li>

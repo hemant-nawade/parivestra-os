@@ -2,10 +2,10 @@ import clsx from 'clsx';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 
 const field =
-  'w-full rounded-lg border border-line bg-white px-3 py-2 text-[12.5px] text-navy outline-none focus:border-navy/40';
+  'w-full rounded-lg border border-line bg-white px-3 py-2 text-[14px] text-navy outline-none focus:border-navy/40';
 
 export function Label({ children }: { children: ReactNode }) {
-  return <label className="mb-1 block text-[10.5px] font-bold tracking-wider text-muted">{children}</label>;
+  return <label className="mb-1 block text-[12px] font-bold tracking-wider text-muted">{children}</label>;
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
@@ -25,7 +25,7 @@ export function Button({
     <button
       {...props}
       className={clsx(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold transition disabled:opacity-50',
+        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13.5px] font-semibold transition disabled:opacity-50',
         variant === 'primary' && 'bg-navy text-white hover:bg-navy/90',
         variant === 'ghost' && 'border border-line bg-white text-navy hover:bg-canvas',
         variant === 'danger' && 'bg-bad/10 text-bad hover:bg-bad/15',
@@ -54,7 +54,7 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center">
-          <h2 className="text-[15px] font-bold tracking-tight">{title}</h2>
+          <h2 className="text-[17px] font-bold tracking-tight">{title}</h2>
           <button onClick={onClose} className="ml-auto text-[18px] leading-none text-muted hover:text-navy">
             ×
           </button>
@@ -75,7 +75,7 @@ export function Badge({
   return (
     <span
       className={clsx(
-        'inline-block rounded px-1.5 py-[2px] text-[10px] font-bold',
+        'inline-block rounded px-1.5 py-[2px] text-[11.5px] font-bold',
         tone === 'ok' && 'bg-ok/10 text-ok',
         tone === 'warn' && 'bg-warn/10 text-warn',
         tone === 'bad' && 'bg-bad/10 text-bad',

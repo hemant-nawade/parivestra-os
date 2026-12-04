@@ -53,7 +53,7 @@ export default function Leave() {
       {canDecide && (
         <Card title="Waiting for your decision">
           {pending.length === 0 ? <Empty>No pending requests.</Empty> : pending.map((l) => (
-            <div key={l.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2 text-[13px] first:border-0">
+            <div key={l.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2 text-[14.5px] first:border-0">
               <span className="font-semibold">{l.actors?.display_name}</span><span>{l.leave_type}</span>
               <span className="text-muted">{l.start_date} to {l.end_date}</span><span className="flex-1 text-muted">{l.reason}</span>
               <Button onClick={() => decide(l, 'approved')}>Approve</Button>
@@ -63,7 +63,7 @@ export default function Leave() {
       <Card title="My leave history">
         {q.loading ? <Loading what="leave" /> : q.error ? <ErrorBox error={q.error} retry={q.refetch} /> :
           mine.length === 0 ? <Empty>No leave requests yet.</Empty> : mine.map((l) => (
-            <div key={l.id} className="flex flex-wrap gap-2 border-t border-line py-2 text-[13px] first:border-0">
+            <div key={l.id} className="flex flex-wrap gap-2 border-t border-line py-2 text-[14.5px] first:border-0">
               <Badge tone={tone[l.status]}>{l.status}</Badge><span>{l.leave_type}</span>
               <span className="text-muted">{l.start_date} to {l.end_date}</span>
               {l.decision_note && <span className="text-muted">· {l.decision_note}</span>}

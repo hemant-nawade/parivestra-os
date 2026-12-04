@@ -1,8 +1,16 @@
+import PageHelp from './PageHelp';
 import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '@/core/auth';
 import { MODULES } from '@/core/modules';
+
+const ICONS: Record<string, string> = {
+  '/overview': '🏠', '/tasks': '✅', '/deals': '🤝', '/people': '👥',
+  '/brain/feedback': '🎯', '/brain/improvement': '📈', '/brain/insights': '💡', '/brain/entities': '🗂️',
+  '/pulse': '🚦', '/pulse/entries': '🧾', '/pulse/targets': '🎯',
+  '/eod': '📝', '/workflows': '🔀', '/dsp': '📣',
+};
 
 function Item({ to, children, dim }: { to: string; children: ReactNode; dim?: boolean }) {
   return (
@@ -11,11 +19,12 @@ function Item({ to, children, dim }: { to: string; children: ReactNode; dim?: bo
       end={to === '/eod' ? false : undefined}
       className={({ isActive }) =>
         clsx(
-          'flex items-center gap-2 rounded-md px-2.5 py-2 text-[12.5px] font-medium lg:py-1.5',
+          'flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-[14px] font-medium lg:py-2',
           isActive ? 'bg-navy text-white' : dim ? 'text-muted hover:bg-canvas' : 'text-[#40506B] hover:bg-canvas'
         )
       }
     >
+      {ICONS[to] && <span className="w-5 text-center text-[15px]">{ICONS[to]}</span>}
       {children}
     </NavLink>
   );
@@ -24,7 +33,7 @@ function Item({ to, children, dim }: { to: string; children: ReactNode; dim?: bo
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mb-4">
-      <div className="mb-1.5 px-2.5 text-[9.5px] font-bold tracking-[0.12em] text-muted">{title}</div>
+      <div className="mb-1.5 px-2.5 text-[11px] font-bold tracking-[0.12em] text-muted">{title}</div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </div>
   );
@@ -35,8 +44,8 @@ function Brand() {
     <div className="flex items-center gap-2.5">
       <span className="h-[26px] w-[26px] rounded-lg bg-accent" />
       <div>
-        <div className="text-[14px] font-semibold tracking-tight">Parivestra OS</div>
-        <div className="text-[10px] text-muted">Internal tools · V1</div>
+        <div className="text-[15.5px] font-semibold tracking-tight">Parivestra OS</div>
+        <div className="text-[11.5px] text-muted">Internal tools · V1</div>
       </div>
     </div>
   );
@@ -85,9 +94,9 @@ export default function Shell({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="mt-3 border-t border-line px-2 pt-3">
-        <div className="truncate text-[12px] font-semibold">{profile?.full_name || profile?.email}</div>
-        <div className="mb-2 text-[10.5px] text-muted">{profile?.role}</div>
-        <button onClick={signOut} className="text-[11.5px] font-semibold text-muted hover:text-navy">
+        <div className="truncate text-[13.5px] font-semibold">{profile?.full_name || profile?.email}</div>
+        <div className="mb-2 text-[12px] text-muted">{profile?.role}</div>
+        <button onClick={signOut} className="text-[13px] font-semibold text-muted hover:text-navy">
           Sign out
         </button>
       </div>
@@ -125,7 +134,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       )}
 
       {/* laptop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-white px-3 py-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white px-3 py-4 lg:flex">
         <div className="mb-5 px-2">
           <Brand />
         </div>
@@ -133,7 +142,10 @@ export default function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-4 sm:px-6 sm:py-5">
-        <div className="mx-auto max-w-[1300px]">{children}</div>
+        <div className="mx-auto max-w-[1300px]">
+          <PageHelp />
+          {children}
+        </div>
       </main>
     </div>
   );

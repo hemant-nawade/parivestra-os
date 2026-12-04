@@ -41,11 +41,11 @@ export default function Blockers() {
         onChange={(e) => setUnresolved(e.target.checked)} />Unresolved only</label>}>
         {q.loading ? <Loading what="blockers" /> : q.error ? <ErrorBox error={q.error} retry={q.refetch} /> :
           rows.length === 0 ? <Empty>No blockers to show.</Empty> : (
-            <ul className="divide-y divide-line text-[13px]">{rows.map((b) => (
+            <ul className="divide-y divide-line text-[14.5px]">{rows.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Badge tone={b.status === 'resolved' ? 'ok' : 'warn'}>{b.status.replace('_', ' ')}</Badge>
                 <Badge>P{b.priority}</Badge><span className="flex-1">{b.description}</span>
-                <span className="text-[11px] text-muted">{b.actors?.display_name ?? ''} · opened {b.created_at.slice(0, 10)}
+                <span className="text-[12.5px] text-muted">{b.actors?.display_name ?? ''} · opened {b.created_at.slice(0, 10)}
                   {b.resolved_at && ` · resolved ${b.resolved_at.slice(0, 10)}`}</span>
                 {b.status === 'open' && <Button variant="ghost" onClick={() => move(b, 'in_progress')}>In progress</Button>}
                 {b.status !== 'resolved' && <Button variant="ghost" onClick={() => { if (window.confirm('Mark this blocker resolved?')) void move(b, 'resolved'); }}>Resolve</Button>}

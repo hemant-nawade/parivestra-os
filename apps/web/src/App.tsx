@@ -27,7 +27,7 @@ export default function App() {
   const { session, loading } = useAuth();
 
   if (loading) {
-    return <div className="flex min-h-screen items-center justify-center text-[12px] text-muted">Loading…</div>;
+    return <div className="flex min-h-screen items-center justify-center text-[13.5px] text-muted">Loading…</div>;
   }
   if (!session) return <Login />;
 

@@ -65,7 +65,7 @@ export default function Tasks() {
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Task board</h1>
-          <p className="mt-0.5 text-[12px] text-muted">People and agents post and pick up work here. Red deals, workflows and DSP opportunities all land on this board.</p>
+          <p className="mt-0.5 text-[13.5px] text-muted">People and agents post and pick up work here. Red deals, workflows and DSP opportunities all land on this board.</p>
         </div>
         <div className="ml-auto flex gap-2">
           <Select value={who} onChange={(e) => setWho(e.target.value as typeof who)} className="!w-32 !py-1">
@@ -87,7 +87,7 @@ export default function Tasks() {
           return (
             <Card key={c.key} title={c.label} right={<span className="flex items-center gap-1.5"><span className={clsx('h-2 w-2 rounded-full', c.dot)} />{items.length}</span>}>
               <div className="flex flex-col gap-2">
-                {items.length === 0 && <p className="py-4 text-center text-[11.5px] text-muted">Nothing here</p>}
+                {items.length === 0 && <p className="py-4 text-center text-[13px] text-muted">Nothing here</p>}
                 {items.map((t) => {
                   const a = actor(t.assignee_actor_id);
                   return (
@@ -95,17 +95,17 @@ export default function Tasks() {
                       <div className="mb-1 flex items-center gap-1.5">
                         <Badge tone={t.priority <= 1 ? 'bad' : t.priority === 2 ? 'warn' : 'muted'}>P{t.priority}</Badge>
                         {t.module && <Badge tone="muted">{t.module}</Badge>}
-                        {t.due_on && <span className="ml-auto text-[10px] text-muted">due {t.due_on}</span>}
+                        {t.due_on && <span className="ml-auto text-[11.5px] text-muted">due {t.due_on}</span>}
                       </div>
-                      <div className="text-[12px] font-semibold leading-snug text-navy">{t.title}</div>
-                      {t.detail && <div className="mt-0.5 line-clamp-2 text-[10.5px] text-muted">{t.detail}</div>}
+                      <div className="text-[13.5px] font-semibold leading-snug text-navy">{t.title}</div>
+                      {t.detail && <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{t.detail}</div>}
                       {t.target_metric && (
-                        <div className="mt-1 text-[10.5px] text-[#55688B]">
+                        <div className="mt-1 text-[12px] text-[#55688B]">
                           {t.target_metric}{t.expected != null ? ` · expected ${Number(t.expected).toLocaleString('en-IN')}` : ''}
                         </div>
                       )}
                       <div className="mt-2 flex items-center gap-2">
-                        <span className={clsx('rounded px-1.5 py-[1px] text-[10px] font-semibold', a?.kind === 'agent' ? 'bg-agent/10 text-agent' : 'bg-[#F2F4F8] text-[#55688B]')}>
+                        <span className={clsx('rounded px-1.5 py-[1px] text-[11.5px] font-semibold', a?.kind === 'agent' ? 'bg-agent/10 text-agent' : 'bg-[#F2F4F8] text-[#55688B]')}>
                           {a ? `${a.kind === 'agent' ? '⚙ ' : ''}${a.display_name}` : 'Unassigned'}
                         </span>
                         {canMove(t) && (
@@ -113,7 +113,7 @@ export default function Tasks() {
                             aria-label={`Move ${t.title}`}
                             value={t.status}
                             onChange={(e) => move(t, e.target.value as Status)}
-                            className="ml-auto max-w-[8.5rem] rounded border border-line bg-white px-1 py-0.5 text-[10.5px]"
+                            className="ml-auto max-w-[8.5rem] rounded border border-line bg-white px-1 py-0.5 text-[12px]"
                           >
                             {COLUMNS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                           </select>

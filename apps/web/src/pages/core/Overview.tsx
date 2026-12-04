@@ -37,9 +37,26 @@ export default function Overview() {
     <div className="flex flex-col gap-3.5">
       <div>
         <h1 className="text-xl font-bold tracking-tight">Namaste, {profile?.full_name?.split(' ')[0] || 'team'}</h1>
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-[13.5px] text-muted">
           One connected system: people and AI agents moving confirmed revenue to target.
         </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {[
+          ['📝', 'Submit my EOD', 'Tell us what you did today', '/eod/submit'],
+          ['🧾', 'Report revenue', 'Add an amount with proof', '/pulse/entries'],
+          ['🚦', 'Check deal health', 'Which deals are red', '/pulse'],
+          ['✅', 'See my tasks', 'Work waiting for you', '/tasks'],
+        ].map(([icon, title, sub, to]) => (
+          <Link key={to} to={to} className="flex items-center gap-3 rounded-xl border border-line bg-white p-3 transition hover:border-navy/30 hover:shadow-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-canvas text-[20px]">{icon}</span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold text-navy">{title}</span>
+              <span className="block text-[12.5px] text-muted">{sub}</span>
+            </span>
+          </Link>
+        ))}
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -67,17 +84,17 @@ export default function Overview() {
       <div className="grid gap-3.5 lg:grid-cols-3">
         <Card title="Today from the Brain" right={<Link to="/brain/insights">all insights →</Link>} className="lg:col-span-2">
           {todays.length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-muted">Aaj koi insight nahi.</p>
+            <p className="py-6 text-center text-[13.5px] text-muted">Aaj koi insight nahi.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {todays.map((i) => (
                 <li key={i.id} className="flex items-start gap-3 py-2.5">
                   <Badge tone={CATEGORY_TONE[i.category]}>{i.category}</Badge>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12.5px] font-semibold">{i.headline}</div>
-                    {i.detail && <div className="text-[11px] text-muted">{i.detail}</div>}
+                    <div className="text-[14px] font-semibold">{i.headline}</div>
+                    {i.detail && <div className="text-[12.5px] text-muted">{i.detail}</div>}
                   </div>
-                  <div className={`text-[12px] font-semibold tabular-nums ${(i.rupee_value ?? 0) < 0 ? 'text-bad' : 'text-ok'}`}>
+                  <div className={`text-[13.5px] font-semibold tabular-nums ${(i.rupee_value ?? 0) < 0 ? 'text-bad' : 'text-ok'}`}>
                     {inr(i.rupee_value)}/day
                   </div>
                 </li>
@@ -88,15 +105,15 @@ export default function Overview() {
 
         <Card title="Agent activity" right={<Link to="/people">agents →</Link>}>
           {(runs.data ?? []).length === 0 ? (
-            <p className="py-6 text-center text-[12px] text-muted">No runs yet.</p>
+            <p className="py-6 text-center text-[13.5px] text-muted">No runs yet.</p>
           ) : (
             <ul className="flex flex-col gap-2.5">
               {(runs.data ?? []).map((r) => (
-                <li key={r.id} className="text-[11.5px]">
+                <li key={r.id} className="text-[13px]">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold">{nameOf(r.agent_id)}</span>
                     <Badge tone={RUN_TONE[r.status]}>{r.status}</Badge>
-                    <span className="ml-auto text-[10.5px] text-muted">{sinceLabel(r.created_at)}</span>
+                    <span className="ml-auto text-[12px] text-muted">{sinceLabel(r.created_at)}</span>
                   </div>
                   {r.summary && <div className="text-muted">{r.summary}</div>}
                 </li>
@@ -108,11 +125,11 @@ export default function Overview() {
 
       <Card title="Shared task board" right="people and agents post and pick up work here">
         {(tasks.data ?? []).length === 0 ? (
-          <p className="py-6 text-center text-[12px] text-muted">No open tasks.</p>
+          <p className="py-6 text-center text-[13.5px] text-muted">No open tasks.</p>
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-2">P</th>
                 <th className="pb-2 pr-2">TASK</th>
                 <th className="pb-2 pr-2">MODULE</th>
@@ -122,7 +139,7 @@ export default function Overview() {
                 <th className="pb-2 text-right">DUE</th>
               </tr>
             </thead>
-            <tbody className="text-[11.5px] text-[#40506B]">
+            <tbody className="text-[13px] text-[#40506B]">
               {(tasks.data ?? []).map((t) => (
                 <tr key={t.id} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2 font-bold">P{t.priority}</td>
@@ -152,13 +169,13 @@ export default function Overview() {
               className="rounded-lg border border-line p-3 hover:border-navy/30"
             >
               <div className="mb-1 flex items-center gap-2">
-                <span className="text-[12.5px] font-semibold">{m.name}</span>
+                <span className="text-[14px] font-semibold">{m.name}</span>
                 <span className="ml-auto">
                   <Badge tone={m.status === 'live' ? 'ok' : 'warn'}>{m.status === 'live' ? 'Live' : 'Coming'}</Badge>
                 </span>
               </div>
-              <div className="text-[11px] text-muted">{m.summary}</div>
-              <div className="mt-1.5 text-[10.5px] font-semibold text-[#55688B]">Owner · {m.owner}</div>
+              <div className="text-[12.5px] text-muted">{m.summary}</div>
+              <div className="mt-1.5 text-[12px] font-semibold text-[#55688B]">Owner · {m.owner}</div>
             </Link>
           ))}
         </div>

@@ -32,7 +32,7 @@ export default function EntryForm({ entry, errors, onChange, onRemove, readOnlyK
           <textarea className={inputCls} rows={2} value={entry.note} onChange={(ev) => set('note', ev.target.value)} />
         </Field>
       </div>
-      {onRemove && <button type="button" className="mt-2 text-[12px] font-semibold text-bad" onClick={onRemove}>Remove entry</button>}
+      {onRemove && <button type="button" className="mt-2 text-[13.5px] font-semibold text-bad" onClick={onRemove}>Remove entry</button>}
     </div>
   );
 }

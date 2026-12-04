@@ -30,7 +30,7 @@ export default function People() {
       <div className="flex items-end">
         <div>
           <h1 className="text-xl font-bold tracking-tight">People & agents</h1>
-          <p className="mt-0.5 text-[12px] text-muted">
+          <p className="mt-0.5 text-[13.5px] text-muted">
             Actors: anyone who does work. Tasks, credit and feedback scores attach to them.
           </p>
         </div>
@@ -46,13 +46,13 @@ export default function People() {
       <Card title="People with a login" right={isAdmin ? 'admin can change roles' : undefined}>
         <table className="w-full border-collapse">
           <thead>
-            <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+            <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
               <th className="pb-2 pr-2">NAME</th>
               <th className="pb-2 pr-2">EMAIL</th>
               <th className="pb-2">ROLE</th>
             </tr>
           </thead>
-          <tbody className="text-[11.5px] text-[#40506B]">
+          <tbody className="text-[13px] text-[#40506B]">
             {(profiles.data ?? []).map((p) => (
               <tr key={p.id} className="border-b border-line/60 last:border-0">
                 <td className="py-2 pr-2">
@@ -72,7 +72,7 @@ export default function People() {
                           setErr(error);
                         }
                       }}
-                      className="rounded border border-line bg-white px-1.5 py-0.5 text-[11px]"
+                      className="rounded border border-line bg-white px-1.5 py-0.5 text-[12.5px]"
                     >
                       <option value="member">member (account owner)</option>
                       <option value="lead">lead</option>
@@ -105,7 +105,7 @@ export default function People() {
         ) : (
           <table className="w-full border-collapse">
             <thead>
-              <tr className="border-b border-line text-left text-[9.5px] font-bold tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[11px] font-bold tracking-wider text-muted">
                 <th className="pb-2 pr-2">AGENT</th>
                 <th className="pb-2 pr-2">CODE</th>
                 <th className="pb-2 pr-2">JOB</th>
@@ -114,24 +114,24 @@ export default function People() {
                 <th className="pb-2 text-right">STATUS</th>
               </tr>
             </thead>
-            <tbody className="text-[11.5px] text-[#40506B]">
+            <tbody className="text-[13px] text-[#40506B]">
               {(agents.data ?? []).map((g) => (
                 <tr key={g.id} className="border-b border-line/60 last:border-0">
                   <td className="py-2 pr-2">
                     <ActorChip name={actorName(g.id)} kind="agent" />
                   </td>
-                  <td className="py-2 pr-2 font-mono text-[11px]">{g.code}</td>
+                  <td className="py-2 pr-2 font-mono text-[12.5px]">{g.code}</td>
                   <td className="py-2 pr-2">{g.job}</td>
                   <td className="py-2 pr-2">
                     <Badge tone="agent">{g.autonomy}</Badge>{' '}
-                    <span className="text-[10.5px] text-muted">{AUTONOMY_HINT[g.autonomy]}</span>
+                    <span className="text-[12px] text-muted">{AUTONOMY_HINT[g.autonomy]}</span>
                   </td>
                   <td className="py-2 pr-2">{actorName(g.owner_actor_id)}</td>
                   <td className="py-2 text-right">
                     {isLeadOrAdmin ? (
                       <Button
                         variant={g.killed ? 'ghost' : 'danger'}
-                        className="!px-2 !py-1 !text-[11px]"
+                        className="!px-2 !py-1 !text-[12.5px]"
                         onClick={async () => {
                           try {
                             await setAgentKilled(g.id, !g.killed);
@@ -152,7 +152,7 @@ export default function People() {
             </tbody>
           </table>
         )}
-        <p className="mt-3 text-[10.5px] text-muted">
+        <p className="mt-3 text-[12px] text-muted">
           Put agents and people into processes in <a href="/workflows" className="font-semibold text-navy underline">Workflows</a>.
         </p>
       </Card>
