@@ -16,7 +16,7 @@ const HELP: [string, Help][] = [
   ['/pulse/targets', { what: '', steps: ['Pick the month', 'Choose a deal, type the target and press “Save target”'] }],
   ['/pulse', { what: '', steps: ['Look at “Deals behind” first', 'Pick “Behind” in the filter to see only those deals'] }],
   ['/eod/plan', { what: '', steps: ['Write the task and the deadline', 'Write the number you expect to reach', 'Press “Add to plan”'] }],
-  ['/eod/submit', { what: '', steps: ['Write your day in normal words, with numbers', 'Press “Check with AI”, then fix anything wrong', 'Press “Confirm and submit”. AI not working? Press “Save as it is”'] }],
+  ['/eod/submit', { what: '', steps: ['Write your day in normal words, with numbers and where they came from', 'Add tasks and anything stopping your work', 'Press “Submit report”'] }],
   ['/eod/blockers', { what: '', steps: ['Write what is stopping your work and how urgent it is', 'Press “Mark fixed” when it is solved'] }],
   ['/eod/leave', { what: '', steps: ['Choose the type and dates', 'Press “Request leave”. Your lead approves it here'] }],
   ['/eod/history', { what: '', steps: ['Choose the dates', 'Click a report to open it'] }],
@@ -26,6 +26,7 @@ const HELP: [string, Help][] = [
   ['/brain/improvement', { what: '', steps: ['See who is improving in the first table', 'A lead presses “Approve lesson” to start using a suggested lesson'] }],
   ['/brain/insights', { what: '', steps: ['Red means risk, green means opportunity', 'Every alert shows the proof it is based on'] }],
   ['/brain/entities', { what: '', steps: ['Type a name in the search box', 'Click a profile to see its facts'] }],
+  ['/scouting', { what: '', steps: ['Press “Add a lead”, paste the post link and its text, then Save', 'Pick an owner and move the lead: New → Reviewed → Contacted → Won / Lost', 'Press “Make company + task” to add the company and a follow-up task'], terms: [['Clearly asking', 'the post says “looking for”, “need partners”, “DM me”…'], ['Risky category', 'betting, crypto or forex: check with a lead first']] }],
   ['/dsp', { what: '', steps: ['Tab 1: save which ad channels suit an industry', 'Tab 2: click a missing brand, then “Make a task”', 'Tab 3: add an ad campaign and update its numbers'], terms: [['Return', 'money earned for every ₹1 spent on ads (3x or more is good)']] }],
 ];
 

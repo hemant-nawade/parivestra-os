@@ -20,6 +20,7 @@ import Targets from '@/pages/pulse/Targets';
 import Workflows from '@/pages/agents/Workflows';
 // DSP (Anuradha)
 import Dsp from '@/pages/dsp/Dsp';
+import LeadFinder from '@/pages/scouting/LeadFinder';
 // EOD + SLM (Shravani)
 import EodRoutes from '@/features/eod/routes';
 
@@ -60,6 +61,7 @@ export default function App() {
 
         {/* DSP · Anuradha */}
         <Route path="/dsp" element={<Dsp />} />
+        <Route path="/scouting" element={<LeadFinder />} />
 
         {/* ───── MODULE ROUTES ─────────────────────────────────────────────
             Add your module's routes here, then set status: 'live' in

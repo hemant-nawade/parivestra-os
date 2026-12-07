@@ -1,3 +1,4 @@
+import { AI_ENABLED } from '@/lib/llm';
 import { statusLabel } from '@/lib/labels';
 import PageTitle from '@/core/PageTitle';
 import { useState, type FormEvent } from 'react';
@@ -76,7 +77,7 @@ function MediaTab() {
           <div><Label>CHANNELS (SEPARATE WITH COMMAS)</Label><Input value={channels} onChange={(e) => setChannels(e.target.value)} placeholder="Instagram, Meta Ads, Coupon partners" /></div>
           <div><Label>WHY IT FITS</Label><Input value={reason} onChange={(e) => setReason(e.target.value)} /></div>
           <Button type="submit" disabled={busy !== null || !channels.trim()}>Save</Button>
-          <Button type="button" variant="ghost" disabled={busy !== null} onClick={ai}>{busy === 'ai' ? 'Thinking…' : 'Ask AI for ideas'}</Button>
+          <Button type="button" variant="ghost" disabled={busy !== null || !AI_ENABLED} title={AI_ENABLED ? undefined : 'AI is not switched on yet'} onClick={ai}>{busy === 'ai' ? 'Thinking…' : AI_ENABLED ? 'Ask AI for ideas' : 'AI ideas (coming soon)'}</Button>
         </form>
         {aiNote && <p className="mt-2 rounded-lg bg-agent/10 p-2 text-[13px] text-agent">{aiNote}</p>}
         {err !== null && <div className="mt-2"><ErrorBox error={err} /></div>}

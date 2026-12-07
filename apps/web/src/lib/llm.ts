@@ -1,5 +1,8 @@
 import { supabase } from './supabase';
 
+/** AI is OFF until the Unsloth worker / llm Edge Function is connected. Set VITE_AI_ENABLED=true to turn it on. */
+export const AI_ENABLED = import.meta.env.VITE_AI_ENABLED === 'true';
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;

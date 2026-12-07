@@ -129,7 +129,7 @@ export default function Overview() {
           )}
         </Card>
 
-        <Card title="What the AI agents did" right={<Link to="/people">all agents →</Link>}>
+        <Card title="What the AI agents did" right="sample data · AI not switched on yet">
           {(runs.data ?? []).length === 0 ? (
             <p className="py-6 text-center text-[13.5px] text-muted">Nothing yet.</p>
           ) : (

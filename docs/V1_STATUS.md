@@ -51,3 +51,9 @@
 2. PATE: read outstanding and vendor payments per `client_code`.
 3. Google / Meta read-only sync for campaign numbers (typed in by hand in V1).
 4. Improvement notes are still written by a lead. Auto-drafting them is next.
+
+## Update · 7 Dec 2026 (after the PIOS review meeting)
+- **Lead finder (scouting)** added from `hemant-nawade/linkedin-lead-scout`: migration `0008_scouting.sql`, page `/scouting`.
+  Rule-based qualification ported to TypeScript (keywords, intent, lead type, vertical, CPA/CPL…, GEO, contacts, risky-category flag, post date from the LinkedIn id). Duplicate posts are blocked. Pipeline New → Reviewed → Contacted → Won/Lost. "Make company + task" creates a party and a follow-up task (event `lead.converted`). Every lead carries a PIOS information state (observed / inferred / verified).
+  Not yet: automatic Google discovery (needs a Serper key), the Playwright scout-session script, Telegram alerts, vendor webhook.
+- **AI is OFF.** Unsloth is not connected. AI buttons show "coming soon" and are disabled unless `VITE_AI_ENABLED=true`. Agent runs and scores on Home are sample data.

@@ -43,6 +43,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Business',
     pages: [
+      { to: '/scouting', label: 'Lead finder', icon: Radar, title: 'Lead finder', subtitle: 'People on LinkedIn and other sites who are looking for partners, publishers or agencies. Save them, check them, follow up.', tech: 'Scouting' },
       { to: '/deals', label: 'Deals & companies', icon: Building2, title: 'Deals & companies', subtitle: 'A deal joins a brand that pays us with a partner that does the work.', tech: 'Deals & parties' },
       { to: '/dsp', label: 'Media & new brands', icon: Megaphone, title: 'Media & new brands', subtitle: 'Which ad channels suit each industry, which new brands to approach, and how ads are performing.', tech: 'DSP · Media & opportunity map' },
     ],
@@ -66,7 +67,6 @@ export const NAV: NavGroup[] = [
 ];
 
 export const COMING: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/module/scouting', label: 'Lead finder', icon: Radar },
   { to: '/module/pate', label: 'PATE link', icon: Link2 },
 ];
 

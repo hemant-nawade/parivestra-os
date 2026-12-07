@@ -90,9 +90,9 @@ export const MODULES: ModuleDef[] = [
   },
   {
     key: 'scouting',
-    name: 'Omnichannel scouting',
+    name: 'Lead finder (scouting)',
     owner: 'Nihal',
-    status: 'coming',
+    status: 'live',
     summary: 'Leads from LinkedIn, Instagram, email, WhatsApp and the web in one place.',
     links: [{ to: '/scouting', label: 'Lead board' }],
     feedback: ['lead · lead_score (numeric)', 'lead · stage (categorical)'],

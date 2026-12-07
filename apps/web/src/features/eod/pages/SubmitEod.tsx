@@ -1,3 +1,4 @@
+import { AI_ENABLED } from '@/lib/llm';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, Card, ErrorBox, Field, inputCls, Input } from '@/features/eod/ui';
@@ -204,8 +205,10 @@ export default function SubmitEod() {
       <Button variant="ghost" onClick={() => setBlockers([...blockers, ''])}>Add a problem</Button>
       {!!error && <div className="mt-3"><ErrorBox error={error} /></div>}
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button onClick={processWithAi} disabled={busy}>Check with AI</Button>
-        <Button variant="ghost" onClick={saveWithoutAi} disabled={busy}>Save as it is</Button>
+        <Button onClick={saveWithoutAi} disabled={busy}>Submit report</Button>
+        <Button variant="ghost" onClick={processWithAi} disabled={busy || !AI_ENABLED} title={AI_ENABLED ? undefined : 'AI is not switched on yet'}>
+          {AI_ENABLED ? 'Check with AI' : 'Check with AI (coming soon)'}
+        </Button>
       </div>
       <p className="mt-2 text-[12.5px] text-muted">Your draft is stored in this browser until you submit.</p>
     </Card>
