@@ -56,7 +56,7 @@ export interface Run {
 export interface QcIssue { id: string; kind: string; identifier: string; detail: string; resolved: boolean; created_at: string; run_id: string | null }
 export interface CommissionChange { id: string; destination_id: string; old_pass_pct: number | null; new_pass_pct: number | null; reason: string; changed_at: string; changed_by: string | null }
 
-export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string }
+export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string }
 
 const STREAM_COLS = 'id, client_name, sub_account, pipeline_type, source_label, source_url, how_it_runs, default_pass_pct, live, column_map, notes, updated_at';
 
@@ -178,34 +178,46 @@ export function toIsoDate(v: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-/** Guess which column is which from header words. */
+/** Guess which column is which from header words (words are tried in order of preference). */
 export function guessColumns(header: string[]): ColumnMap {
-  const find = (...words: string[]) => header.find((h) => words.some((w) => h.toLowerCase().includes(w))) ?? '';
+  const norm = (h: string) => h.toLowerCase().replace(/[_-]+/g, ' ');
+  const find = (...words: string[]) => {
+    for (const w of words) { const h = header.find((x) => norm(x).includes(w)); if (h) return h; }
+    return '';
+  };
   return {
-    date: find('date', 'day'),
-    identifier: find('tracking', 'sub id', 'subid', 'influencer', 'username', 'pid', 'media source', 'affiliate', 'click id', 'account'),
-    orders: find('order count', 'orders', 'order', 'installs', 'conversions'),
-    sales: find('gmv', 'order value', 'sales', 'revenue'),
-    commission: find('gross commission', 'commission', 'payout'),
+    date: find('order date', 'date shipped', 'date', 'day'),
+    identifier: find('influencer', 'username', 'sub id', 'subid', 'media source', 'pid', 'click id', 'affiliate id', 'tracking', 'account'),
+    orders: find('order count', 'orders', 'quantity', 'installs', 'conversions'),
+    sales: find('gmv', 'order value', 'revenue', 'sales'),
+    commission: find('gross commission', 'commission', 'earnings', 'payout'),
   };
 }
 
-/** Turns CSV rows into the shape the database expects; keeps every original column under its own name. */
-export function toIngestRows(header: string[], rows: string[][], map: ColumnMap) {
+/**
+ * Turns CSV rows into the shape the database expects; keeps every original column under its own name.
+ * No orders column → each row counts as one order (line-item reports like Hypd Meesho).
+ * filter → keep only rows where that column equals that value (e.g. tag = affiliate).
+ */
+export function toIngestRows(header: string[], rows: string[][], map: ColumnMap, filter?: { col: string; value: string }) {
   const idx = (col: string) => header.indexOf(col);
-  return rows.map((r) => {
-    const raw: Record<string, string> = {};
-    header.forEach((h, i) => { raw[h || `col${i + 1}`] = r[i] ?? ''; });
-    const get = (col: string) => (idx(col) >= 0 ? r[idx(col)] ?? '' : '');
-    return {
-      ...raw,
-      date: toIsoDate(get(map.date)) ?? get(map.date),
-      identifier: get(map.identifier),
-      orders: get(map.orders),
-      sales: get(map.sales),
-      commission: get(map.commission),
-    };
-  });
+  const fi = filter?.col ? idx(filter.col) : -1;
+  const want = (filter?.value ?? '').trim().toLowerCase();
+  return rows
+    .filter((r) => fi < 0 || !want || (r[fi] ?? '').trim().toLowerCase() === want)
+    .map((r) => {
+      const raw: Record<string, string> = {};
+      header.forEach((h, i) => { raw[h || `col${i + 1}`] = r[i] ?? ''; });
+      const get = (col: string) => (idx(col) >= 0 ? r[idx(col)] ?? '' : '');
+      return {
+        ...raw,
+        date: toIsoDate(get(map.date)) ?? get(map.date),
+        identifier: get(map.identifier),
+        orders: map.orders ? get(map.orders) : '1',
+        sales: get(map.sales),
+        commission: get(map.commission),
+      };
+    });
 }
 
 /** IDs that sit under more than one active partner on the same stream. */

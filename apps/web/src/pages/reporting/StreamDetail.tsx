@@ -362,7 +362,7 @@ function CommissionModal({ dest, fallback, onClose, onDone }: { dest: Destinatio
 
 const FIELDS: [keyof ColumnMap, string, boolean][] = [
   ['date', 'Date', true], ['identifier', 'Tracking ID / PID', true], ['commission', 'Gross commission', true],
-  ['orders', 'Orders (optional)', false], ['sales', 'Order value / GMV (optional)', false],
+  ['orders', 'Orders (optional; empty = 1 per row)', false], ['sales', 'Order value / GMV (optional)', false],
 ];
 
 function LoadCsvModal({ open, streamId, savedMap, onClose, onDone }: {
@@ -379,8 +379,10 @@ function LoadCsvModal({ open, streamId, savedMap, onClose, onDone }: {
     setErr(null);
     const parsed = parseCsv(await f.text());
     const guess = guessColumns(parsed.header);
-    const keep = (k: keyof ColumnMap) => (savedMap[k] && parsed.header.includes(savedMap[k]!) ? savedMap[k]! : guess[k]);
-    setMap({ date: keep('date'), identifier: keep('identifier'), orders: keep('orders'), sales: keep('sales'), commission: keep('commission') });
+    const keep = (k: 'date' | 'identifier' | 'orders' | 'sales' | 'commission'): string => (savedMap[k] && parsed.header.includes(savedMap[k]!) ? savedMap[k]! : guess[k] ?? '');
+    setMap({ date: keep('date'), identifier: keep('identifier'), orders: keep('orders'), sales: keep('sales'), commission: keep('commission'),
+      filter_col: savedMap.filter_col && parsed.header.includes(savedMap.filter_col) ? savedMap.filter_col : (parsed.header.find((h) => h.toLowerCase() === 'tag') ?? ''),
+      filter_val: savedMap.filter_val ?? (parsed.header.some((h) => h.toLowerCase() === 'tag') ? 'affiliate' : '') });
     setFile({ name: f.name, ...parsed });
   }
 
@@ -390,13 +392,16 @@ function LoadCsvModal({ open, streamId, savedMap, onClose, onDone }: {
     setBusy(true); setErr(null);
     try {
       await updateStream(streamId, { column_map: map });
-      const r = await ingest(streamId, toIngestRows(file.header, file.rows, map), file.name);
+      const rows = toIngestRows(file.header, file.rows, map, { col: map.filter_col ?? '', value: map.filter_val ?? '' });
+      if (rows.length === 0) throw new Error('No rows left after the filter. Check the filter value.');
+      const r = await ingest(streamId, rows, file.name);
       setFile(null);
       onDone(r);
     } catch (x) { setErr(x); } finally { setBusy(false); }
   }
 
-  const preview = file ? toIngestRows(file.header, file.rows.slice(0, 5), map) : [];
+  const filtered = file ? toIngestRows(file.header, file.rows, map, { col: map.filter_col ?? '', value: map.filter_val ?? '' }) : [];
+  const preview = filtered.slice(0, 5);
   return (
     <Modal open={open} title="Load data from a CSV" onClose={() => { setFile(null); onClose(); }}>
       <div className="flex flex-col gap-3">
@@ -416,6 +421,17 @@ function LoadCsvModal({ open, streamId, savedMap, onClose, onDone }: {
                 </div>
               ))}
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>ONLY ROWS WHERE (OPTIONAL)</Label>
+                <Select value={map.filter_col ?? ''} onChange={(e) => setMap({ ...map, filter_col: e.target.value })}>
+                  <option value="">— all rows —</option>
+                  {file.header.map((h) => <option key={h} value={h}>{h}</option>)}
+                </Select>
+              </div>
+              <div><Label>EQUALS</Label><Input value={map.filter_val ?? ''} onChange={(e) => setMap({ ...map, filter_val: e.target.value })} placeholder="affiliate" disabled={!map.filter_col} /></div>
+            </div>
+            <p className="text-[12.5px] text-ink2">{filtered.length} of {file.rows.length} rows will be loaded{!map.orders && ' · no orders column, so each row counts as 1 order'}.</p>
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full border-collapse text-left text-[12.5px]">
                 <thead><tr className="bg-soft text-muted"><th className="px-2 py-1.5">Date</th><th className="px-2 py-1.5">ID</th><th className="px-2 py-1.5">Orders</th><th className="px-2 py-1.5">Sales</th><th className="px-2 py-1.5">Commission</th></tr></thead>
@@ -435,7 +451,7 @@ function LoadCsvModal({ open, streamId, savedMap, onClose, onDone }: {
         {err !== null && <ErrorBox error={err} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => { setFile(null); onClose(); }}>Cancel</Button>
-          <Button onClick={load} disabled={!file || busy}>{busy ? 'Loading…' : `Load ${file?.rows.length ?? 0} rows`}</Button>
+          <Button onClick={load} disabled={!file || busy}>{busy ? 'Loading…' : `Load ${filtered.length} rows`}</Button>
         </div>
       </div>
     </Modal>

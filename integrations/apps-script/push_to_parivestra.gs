@@ -21,10 +21,17 @@ const PARIVESTRA = {
   streamId: 'PIPELINE_ID_FROM_PARIVESTRA_OS',
   ingestToken: 'KEY_FROM_CONNECT_APPS_SCRIPT',
   sourceSheetId: 'SOURCE_SHEET_ID',          // the long id in the sheet's link
-  sourceTab: 'Sheet1',                        // the tab that holds the rows
+  sourceTab: 'Sales',                         // the tab that holds the rows
   headerRow: 1,                               // row number of the column names
-  daysBack: 45,                               // only send rows from the last N days
-  columns: { date: 'Date', identifier: 'Tracking ID', orders: 'Orders', sales: 'GMV', commission: 'Gross Commission' },
+  daysBack: 7,                                // only send rows from the last N days
+  tailRows: 30000,                            // read only the last N rows (big sheets add new rows at the bottom)
+  // Hypd Meesho ("Sales" tab). orders: '' = each row is one order.
+  columns: { date: 'order_date', identifier: 'influencer_username', orders: '', sales: 'order_value', commission: 'commission_value' },
+  // keep only rows where these columns have these values; {} = all rows
+  only: { tag: 'affiliate', brand_name: 'Meesho' },
+  // Hypd Amazon ("Amazon Earning" tab) instead:
+  //   sourceTab: 'Amazon Earning', only: {},
+  //   columns: { date: 'Date shipped', identifier: 'Hypd_Username', orders: 'Quantity', sales: 'Revenue', commission: 'Earnings' },
 };
 
 function pushToParivestra() {
@@ -32,27 +39,34 @@ function pushToParivestra() {
   const sheet = SpreadsheetApp.openById(cfg.sourceSheetId).getSheetByName(cfg.sourceTab);
   if (!sheet) throw new Error('Tab not found: ' + cfg.sourceTab);
 
-  const values = sheet.getDataRange().getDisplayValues();
-  const header = values[cfg.headerRow - 1].map(function (h) { return String(h).trim(); });
+  const lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+  const header = sheet.getRange(cfg.headerRow, 1, 1, lastCol).getDisplayValues()[0].map(function (h) { return String(h).trim(); });
+  const firstData = Math.max(cfg.headerRow + 1, lastRow - (cfg.tailRows || 30000) + 1);
+  const values = lastRow >= firstData ? sheet.getRange(firstData, 1, lastRow - firstData + 1, lastCol).getDisplayValues() : [];
   const col = function (name) { return name ? header.indexOf(name) : -1; };
   ['date', 'identifier', 'commission'].forEach(function (k) {
     if (col(cfg.columns[k]) < 0) throw new Error('Column not found for ' + k + ': "' + cfg.columns[k] + '"');
+  });
+  const only = Object.keys(cfg.only || {}).map(function (k) {
+    if (col(k) < 0) throw new Error('Filter column not found: "' + k + '"');
+    return { i: col(k), v: String(cfg.only[k]).trim().toLowerCase() };
   });
 
   const since = new Date();
   since.setDate(since.getDate() - cfg.daysBack);
 
   const rows = [];
-  for (let i = cfg.headerRow; i < values.length; i++) {
+  for (let i = 0; i < values.length; i++) {
     const r = values[i];
     if (r.join('').trim() === '') continue;
+    if (only.some(function (f) { return String(r[f.i]).trim().toLowerCase() !== f.v; })) continue;
     const iso = toIsoDate_(r[col(cfg.columns.date)]);
     if (!iso || new Date(iso) < since) continue;
     const raw = {};
     header.forEach(function (h, j) { raw[h || ('col' + (j + 1))] = r[j]; });
     raw.date = iso;
     raw.identifier = r[col(cfg.columns.identifier)];
-    raw.orders = col(cfg.columns.orders) >= 0 ? r[col(cfg.columns.orders)] : '';
+    raw.orders = col(cfg.columns.orders) >= 0 ? r[col(cfg.columns.orders)] : 1;   // no orders column → 1 per row
     raw.sales = col(cfg.columns.sales) >= 0 ? r[col(cfg.columns.sales)] : '';
     raw.commission = r[col(cfg.columns.commission)];
     rows.push(raw);

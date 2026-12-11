@@ -80,3 +80,12 @@ Feedback from the 11 Dec call: reporting needs three sub-sections, backend utili
 - **Dashboard** (`/reporting`): weekly and monthly level (WRR / MRR / DRR, WRC / MRC / DRC).
 - EaseMyTrip and Google added as AppsFlyer (Type 3) demand accounts.
 - Waiting on: Krishna sir's email template; Hypd source sheet access.
+
+## Update · 11 Dec 2026 (afternoon)
+- **Hypd source columns confirmed** from "Copy of HYPD <> Parivestra | FY26-27" (shared by Krishna sir):
+  - Meesho, tab **Sales** (≈4.3 lakh rows, one row per order line): `order_date`, `influencer_username` (the partner ID), `order_value`, `commission_value`, `brand_name`, `tag` (affiliate / non-affiliate). The Summary tab counts only `tag = affiliate`.
+  - Amazon, tab **Amazon Earning**: `Date shipped`, `Hypd_Username` (the partner ID; *not* `Tracking ID`), `Quantity`, `Revenue`, `Earnings`, `Type` (SALES / RETURN, returns are negative).
+- CSV load: column guessing fixed for these headers, "only rows where … equals …" filter (defaults to `tag = affiliate`), no orders column → 1 order per row.
+- `push_to_parivestra.gs`: reads only the last N rows (big sheets), `only` filters, defaults set for Hypd Meesho, Amazon settings in a comment.
+- **AppsFlyer connector** by Arya: `integrations/apps-script/appsflyer_to_parivestra.gs` (Partners by date report, per-PID counts × ₹ rate, sends only changes so late AppsFlyer updates don't double count). Waiting on paid event + ₹ rate per client and the AppsFlyer token.
+- Email templates from the two mails vendors get today (0012).
