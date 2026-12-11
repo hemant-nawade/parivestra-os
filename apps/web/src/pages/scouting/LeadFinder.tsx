@@ -29,7 +29,7 @@ export default function LeadFinder() {
   const keywords = useQuery(fetchKeywords);
   const actors = useQuery(fetchActors);
   const [tab, setTab] = useState<Tab>('new');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [intentOnly, setIntentOnly] = useState(false);
   const [adding, setAdding] = useState(false);
   const [converting, setConverting] = useState<ScoutLead | null>(null);

@@ -25,6 +25,9 @@ supabase/
   migrations/0005_pulse_revenue.sql   Sneha: targets, revenue ledger, DRR view, proofs bucket
   migrations/0006_dsp.sql             Anuradha: campaigns, media map, opportunity map
   migrations/0007_workflows.sql       Ramsha: agents + humans + workflows with approval gates
+  migrations/0008_scouting.sql        Lead finder (from linkedin-lead-scout)
+  migrations/0009_reporting.sql       Central reporting: pipelines, partners, commission %, rows, runs, QC
+  0010_reporting_seed.sql (not in git)  Clients, partners and tracking IDs: company data, shared privately
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -39,7 +42,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the 7 files in `supabase/migrations/` in number order (0001 → 0007),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0010),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.

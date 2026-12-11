@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CheckSquare, ClipboardList, GitBranch, Home, IndianRupee, Lightbulb,
+  BarChart3, Workflow, Building2, CheckSquare, ClipboardList, GitBranch, Home, IndianRupee, Lightbulb,
   Megaphone, Radar, Link2, Target, TrendingUp, Users, Crosshair, Contact,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +30,12 @@ export const NAV: NavGroup[] = [
       { to: '/overview', label: 'Home', icon: Home, title: 'Home', subtitle: 'What needs your attention today, and how the company is doing.' },
       { to: '/eod', label: 'My day', icon: ClipboardList, title: 'My day', subtitle: 'Plan your work in the morning, report what you did in the evening.', tech: 'EOD + SLM' },
       { to: '/tasks', label: 'Tasks', icon: CheckSquare, title: 'Tasks', subtitle: 'All work for people and AI agents, in one place.', tech: 'Task board' },
+    ],
+  },
+  {
+    title: 'Reporting',
+    pages: [
+      { to: '/reporting', label: 'Business snapshot', icon: Workflow, title: 'Business snapshot', subtitle: 'Every client’s data in one place: what came in, what goes to each partner, and what we keep.', tech: 'Central reporting · demand → pipeline → supply' },
     ],
   },
   {

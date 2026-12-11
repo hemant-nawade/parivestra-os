@@ -7,3 +7,6 @@ agents/.env
 __pycache__/
 .pytest_cache/
 *.tsbuildinfo
+
+# company data: run in Supabase SQL editor, never commit
+supabase/migrations/0010_reporting_seed.sql

@@ -57,3 +57,17 @@
   Rule-based qualification ported to TypeScript (keywords, intent, lead type, vertical, CPA/CPL…, GEO, contacts, risky-category flag, post date from the LinkedIn id). Duplicate posts are blocked. Pipeline New → Reviewed → Contacted → Won/Lost. "Make company + task" creates a party and a follow-up task (event `lead.converted`). Every lead carries a PIOS information state (observed / inferred / verified).
   Not yet: automatic Google discovery (needs a Serper key), the Playwright scout-session script, Telegram alerts, vendor webhook.
 - **AI is OFF.** Unsloth is not connected. AI buttons show "coming soon" and are disabled unless `VITE_AI_ENABLED=true`. Agent runs and scores on Home are sample data.
+
+## Update · 11 Dec 2026 · Central reporting (Prathmesh sir's review)
+What sir asked → where it is:
+- **One common infra, demand → data pipeline → supply:** a *pipeline* per client source (Hypd Meesho, LehLah Nykaa, Snapdeal…), with many *partners* (destinations) each owning tracking IDs / PIDs. Page: Reporting → Business snapshot.
+- **4 types:** 1 Sheet to sheet · 2 CRM to sheet / MMP · 3 MMP to sheet / Email · 4 Misc. Set per pipeline, filter on the snapshot.
+- **Task 1 · production grade, anyone can switch on/off and change % and values:** on/off switch per pipeline and per partner; "Change commission" per partner (dynamic %, e.g. pass 70 / keep 30) with a required reason and a full change log. A percentage cannot be changed any other way.
+- **Task 2 · plug and play:** "New pipeline" (pick the type) and "Add partner" (name, IDs, %, partner sheet). Data comes in by CSV upload with column mapping (saved per pipeline) or by the Apps Script connector (`integrations/apps-script/push_to_parivestra.gs`, daily trigger, per-pipeline key).
+- **Snapshot numbers like the "Parivestra Business Snapshot" sheet:** WRR / MRR / DRR (revenue) and WRC / MRC / DRC (what we keep) per pipeline and in total; passed to partners; problems.
+- **Engine (in the database, `report_ingest`):** clean IDs (case/spaces), map ID → partner per pipeline, whole-row duplicate check, date check, split gross commission by the partner's %, log a run; unknown IDs, IDs under two partners, bad rows and missing % become "Problems to check". "Re-check unknown IDs" re-maps after you fix a mapping.
+- **Second brain:** "Send this month's numbers to the Brain" writes revenue, our commission and orders as observed facts on the client's profile. Model-based insights wait for AI (still off).
+- **Scouting link:** "Find more partners" opens Lead finder for that client.
+- Seeded from the Reporting Logic sheet (10 pipelines, 37 partners, all IDs; no passwords). Only Hypd Meesho has a known % (80 to partners, from the script). All pipelines start **off**.
+
+Not done yet: writing back into each partner's Google Sheet (the existing scripts still do that), AppsFlyer API pull, UpPromote export. The Hypd source sheet is not shared with us, so its exact columns are not confirmed.
