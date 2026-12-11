@@ -253,9 +253,25 @@ export const fetchAllDestinations = async () =>
 export interface EmailSchedule {
   id: string; destination_id: string; recipients: string[]; cc: string[];
   frequency: 'daily' | 'weekly' | 'monthly'; send_hour: number; weekday: number; month_day: number;
-  subject: string; body: string; attach_csv: boolean; active: boolean;
+  subject: string; body: string; attach_csv: boolean; active: boolean; sender_name: string;
   last_sent_at: string | null; last_period: string; last_error: string;
 }
+/** The two mails vendors get today (shared by Krishna sir, 11 Dec 2026). */
+export const EMAIL_TEMPLATES = {
+  delivery: {
+    label: 'Delivery team (sheet reports, like Hypd SF)',
+    sender: 'Parivestra delivery team',
+    subject: 'Parivestra <> {partner} | {client} {sub_account}',
+    body: 'Hi,\n\nPlease find attached the report for {client} {sub_account} for {period}.\n\nWe recorded total sales of INR {sales} across {orders} orders.\n\nRegards,\nParivestra delivery team',
+  },
+  appsflyer: {
+    label: 'AppsFlyer Stats (Type 3)',
+    sender: 'Parivestra AppsFlyer Stats',
+    subject: 'Parivestra <> {partner} | AppsFlyer Stats',
+    body: 'Hi,\n\nPlease find the AppsFlyer reports up to {period}.\n\nDashboard: {client}\nP360: {client}\n\nRegards',
+  },
+} as const;
+
 export const fetchSchedules = async () =>
   unwrap(await supabase.from('report_email_schedules').select('*')) as EmailSchedule[];
 

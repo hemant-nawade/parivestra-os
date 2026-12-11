@@ -8,7 +8,7 @@ import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { inr } from '@/lib/format';
 import {
-  downloadText, exportRows, fetchAllDestinations, fetchSchedules, fetchStreamsLite, rowsToCsv, saveSchedule,
+  downloadText, EMAIL_TEMPLATES, exportRows, fetchAllDestinations, fetchSchedules, fetchStreamsLite, rowsToCsv, saveSchedule,
   type Destination, type EmailSchedule, type ExportRow, type StreamLite,
 } from '@/lib/reporting';
 
@@ -176,12 +176,14 @@ function EmailModal({ sel, existing, onClose, onSaved }: {
   if (sel && loadedFor !== sel.d.id) {
     setLoadedFor(sel.d.id);
     setErr(null);
+    const tpl = EMAIL_TEMPLATES[sel.s.pipeline_type === 3 ? 'appsflyer' : 'delivery'];
     setF({
+      sender: existing?.sender_name ?? tpl.sender,
       to: existing?.recipients.join(', ') ?? '', cc: existing?.cc.join(', ') ?? '',
       frequency: existing?.frequency ?? 'daily', hour: String(existing?.send_hour ?? 10),
       weekday: String(existing?.weekday ?? 1), monthDay: String(existing?.month_day ?? 1),
-      subject: existing?.subject ?? '{partner} × {client} · {sub_account} report · {period}',
-      body: existing?.body ?? 'Hi {partner} team,\n\nPlease find attached the {client} {sub_account} report for {period}.\n\nOrders: {orders}\nCommission: ₹{passed}\n\nRegards,\nParivestra Reporting',
+      subject: existing?.subject ?? tpl.subject,
+      body: existing?.body ?? tpl.body,
       csv: existing?.attach_csv ?? true, active: existing?.active ?? true,
     });
   }
@@ -197,6 +199,7 @@ function EmailModal({ sel, existing, onClose, onSaved }: {
         destination_id: sel!.d.id, recipients: to, cc: splitMails(String(f.cc)),
         frequency: f.frequency as EmailSchedule['frequency'], send_hour: Number(f.hour), weekday: Number(f.weekday), month_day: Number(f.monthDay),
         subject: String(f.subject), body: String(f.body), attach_csv: Boolean(f.csv), active: Boolean(f.active),
+        sender_name: String(f.sender).trim() || 'Parivestra delivery team',
       });
       setLoadedFor(null);
       onSaved();
@@ -233,12 +236,26 @@ function EmailModal({ sel, existing, onClose, onSaved }: {
           </div>
         </div>
         <p className="text-[12.5px] text-muted">Every day = yesterday’s data · every week = the last 7 days · every month = last month.</p>
-        <div><Label>SUBJECT</Label><Input value={String(f.subject)} onChange={(e) => set('subject', e.target.value)} /></div>
+        <div>
+          <Label>TEMPLATE</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(EMAIL_TEMPLATES) as (keyof typeof EMAIL_TEMPLATES)[]).map((k) => (
+              <Button key={k} type="button" variant="ghost" className="!py-1.5 !text-[13px]"
+                onClick={() => setF({ ...f, sender: EMAIL_TEMPLATES[k].sender, subject: EMAIL_TEMPLATES[k].subject, body: EMAIL_TEMPLATES[k].body })}>
+                {EMAIL_TEMPLATES[k].label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><Label>SENDER NAME</Label><Input value={String(f.sender)} onChange={(e) => set('sender', e.target.value)} /></div>
+          <div><Label>SUBJECT</Label><Input value={String(f.subject)} onChange={(e) => set('subject', e.target.value)} /></div>
+        </div>
         <div>
           <Label>MESSAGE</Label>
           <textarea rows={7} value={String(f.body)} onChange={(e) => set('body', e.target.value)}
             className="w-full rounded-lg border border-fieldline bg-surface px-3 py-2.5 text-[14px] outline-none focus:border-accent" />
-          <p className="mt-1 text-[12px] text-muted">Fills in automatically: {'{partner} {client} {sub_account} {period} {orders} {passed}'}. Krishna sir’s template can be pasted here.</p>
+          <p className="mt-1 text-[12px] text-muted">Fills in automatically: {'{partner} {client} {sub_account} {period} {orders} {sales} {commission}'}. Templates are the ones vendors get today.</p>
         </div>
         <label className="flex items-center gap-2 text-[13.5px] text-ink2">
           <input type="checkbox" checked={Boolean(f.csv)} onChange={(e) => set('csv', e.target.checked)} /> Attach the CSV

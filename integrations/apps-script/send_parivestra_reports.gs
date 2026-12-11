@@ -21,7 +21,7 @@ const PARIVESTRA = {
   anonKey: 'YOUR_SUPABASE_ANON_KEY',
   streamId: 'PIPELINE_ID_FROM_PARIVESTRA_OS',
   ingestToken: 'KEY_FROM_CONNECT_APPS_SCRIPT',
-  senderName: 'Parivestra Reporting',
+  senderName: 'Parivestra delivery team',   // used only if the OS sends none
 };
 
 function sendDueReports() { return run_(false); }
@@ -31,7 +31,7 @@ function run_(force) {
   const jobs = rpc_('report_mail_jobs', { p_stream: PARIVESTRA.streamId, p_token: PARIVESTRA.ingestToken, p_force: force });
   jobs.forEach(function (j) {
     try {
-      const opts = { name: PARIVESTRA.senderName };
+      const opts = { name: j.sender_name || PARIVESTRA.senderName };
       if (j.cc && j.cc.length) opts.cc = j.cc.join(',');
       if (j.attach_csv) opts.attachments = [Utilities.newBlob('﻿' + toCsv_(j.rows), 'text/csv', j.file_name)];
       MailApp.sendEmail(j.to.join(','), j.subject, j.body, opts);
