@@ -10,7 +10,7 @@ function Item({ to, label, icon: Icon, dim }: { to: string; label: string; icon:
   return (
     <NavLink
       to={to}
-      end={to === '/pulse' || to === '/overview'}
+      end={to === '/pulse' || to === '/overview' || to === '/reporting'}
       className={({ isActive }) =>
         clsx(
           'flex items-center gap-3 rounded-lg px-3 py-2 text-[14.5px] font-medium transition',

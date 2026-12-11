@@ -216,3 +216,69 @@ export function overlappingIds(dests: Destination[]): Map<string, string[]> {
   }
   return new Map([...seen].filter(([, v]) => v.length > 1));
 }
+
+// ── Master view + Reports (0011) ─────────────────────────────────────────────────────────────
+
+export type Period = 'today' | 'week' | 'month';
+export const PERIOD_LABEL: Record<Period, string> = { today: 'Today', week: 'Last 7 days', month: 'This month' };
+
+export interface MatrixCell {
+  stream_id: string; destination_id: string; partner_name: string; pass_pct: number | null; active: boolean;
+  gross_today: number; passed_today: number; ours_today: number; orders_today: number;
+  gross_week: number; passed_week: number; ours_week: number; orders_week: number;
+  gross_month: number; passed_month: number; ours_month: number; orders_month: number;
+  last_data_date: string | null;
+}
+export interface PidRow {
+  stream_id: string; destination_id: string | null; identifier: string;
+  gross_today: number; passed_today: number; orders_today: number;
+  gross_week: number; passed_week: number; orders_week: number;
+  gross_month: number; passed_month: number; orders_month: number;
+  last_data_date: string | null;
+}
+export interface StreamLite { id: string; client_name: string; sub_account: string; pipeline_type: number; live: boolean; default_pass_pct: number | null }
+
+export const fetchStreamsLite = async () =>
+  unwrap(await supabase.from('report_streams').select('id, client_name, sub_account, pipeline_type, live, default_pass_pct').order('client_name')) as StreamLite[];
+
+export const fetchMatrix = async () => unwrap(await supabase.from('v_report_matrix').select('*')) as MatrixCell[];
+
+export const fetchPids = async (streamId: string) =>
+  unwrap(await supabase.from('v_report_pid').select('*').eq('stream_id', streamId)) as PidRow[];
+
+export const fetchAllDestinations = async () =>
+  unwrap(await supabase.from('report_destinations')
+    .select('id, stream_id, partner_name, identifiers, pass_pct, destination_label, destination_url, active').order('partner_name')) as Destination[];
+
+export interface EmailSchedule {
+  id: string; destination_id: string; recipients: string[]; cc: string[];
+  frequency: 'daily' | 'weekly' | 'monthly'; send_hour: number; weekday: number; month_day: number;
+  subject: string; body: string; attach_csv: boolean; active: boolean;
+  last_sent_at: string | null; last_period: string; last_error: string;
+}
+export const fetchSchedules = async () =>
+  unwrap(await supabase.from('report_email_schedules').select('*')) as EmailSchedule[];
+
+export const saveSchedule = async (row: Partial<EmailSchedule> & { destination_id: string }) =>
+  unwrap(await supabase.from('report_email_schedules').upsert(row, { onConflict: 'destination_id' }).select('id'));
+
+export interface ExportRow { row_date: string; identifier: string; orders: number; sales: number; partner_commission: number; pass_pct: number | null }
+export const exportRows = async (destination: string, from: string, to: string) =>
+  unwrap(await supabase.rpc('report_export', { p_destination: destination, p_from: from, p_to: to, p_token: null })) as ExportRow[];
+
+export function rowsToCsv(rows: ExportRow[]): string {
+  const head = ['Date', 'Tracking ID / PID', 'Orders', 'Order value', 'Partner commission', 'Partner %'];
+  const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return [head, ...rows.map((r) => [r.row_date, r.identifier, r.orders, r.sales, r.partner_commission, r.pass_pct ?? ''])]
+    .map((r) => r.map(esc).join(',')).join('\n');
+}
+
+export function downloadText(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const pick = (c: MatrixCell | PidRow, p: Period, f: 'gross' | 'passed' | 'orders') =>
+  Number((c as unknown as Record<string, number>)[`${f}_${p}`] ?? 0);

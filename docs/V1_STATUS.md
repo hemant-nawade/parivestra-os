@@ -71,3 +71,12 @@ What sir asked → where it is:
 - Seeded from the Reporting Logic sheet (10 pipelines, 37 partners, all IDs; no passwords). Only Hypd Meesho has a known % (80 to partners, from the script). All pipelines start **off**.
 
 Not done yet: writing back into each partner's Google Sheet (the existing scripts still do that), AppsFlyer API pull, UpPromote export. The Hypd source sheet is not shared with us, so its exact columns are not confirmed.
+
+## Update · 11 Dec 2026 (evening) · Reporting rebuilt into sir's three parts
+Feedback from the 11 Dec call: reporting needs three sub-sections, backend utility first, UI can stay simple.
+- **Add accounts** (`/reporting/accounts`): add demand (client, sub-account, Type 1–4, input source, default %), then add supply under an existing demand (partner, PIDs, %, destination sheet). Supply cannot be added without a demand.
+- **Master view** (`/reporting/master`): the Reporting Logic sheet as a live matrix. Rows = demand accounts, columns = supply partners, cell = commission going to that partner, its % and orders. Today / last 7 days / this month. Open a row to see every PID; click a cell to see its PIDs and change the % (logged).
+- **Reports** (`/reporting/reports`): every demand → supply report. View CSV for any dates and download it. Email automation per report: recipients, CC, frequency (daily / weekly / monthly), hour (IST), subject and message with placeholders, CSV attached. Daily = yesterday, weekly = last 7 days, monthly = last month. Sending runs through Apps Script MailApp on the company Google account (`integrations/apps-script/send_parivestra_reports.gs`, hourly trigger); a report is never sent twice for the same period, failures are shown on the page.
+- **Dashboard** (`/reporting`): weekly and monthly level (WRR / MRR / DRR, WRC / MRC / DRC).
+- EaseMyTrip and Google added as AppsFlyer (Type 3) demand accounts.
+- Waiting on: Krishna sir's email template; Hypd source sheet access.

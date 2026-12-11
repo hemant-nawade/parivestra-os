@@ -28,6 +28,7 @@ supabase/
   migrations/0008_scouting.sql        Lead finder (from linkedin-lead-scout)
   migrations/0009_reporting.sql       Central reporting: pipelines, partners, commission %, rows, runs, QC
   0010_reporting_seed.sql (not in git)  Clients, partners and tracking IDs: company data, shared privately
+  migrations/0011_reporting_master.sql Master view (demand × supply, PID level), CSV export, email automation
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -42,7 +43,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0010),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0011),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.
