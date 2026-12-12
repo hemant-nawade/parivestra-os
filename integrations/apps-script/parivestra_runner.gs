@@ -30,6 +30,14 @@ var RUN_HOUR = 9;         // daily, around 9am (script time zone)
 
 function runNow() { runAll_(); }
 
+/**
+ * TEST on old sheet copies: put the dates that exist in the copy, then Run.
+ * Example: the Hypd copy has data till 08-12-2026 → TEST_FROM '2026-12-01', TEST_TO '2026-12-08'.
+ */
+var TEST_FROM = '2026-12-01';
+var TEST_TO   = '2026-12-08';
+function runTestDates() { runAll_({ from: TEST_FROM, to: TEST_TO }); }
+
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'runAll_') ScriptApp.deleteTrigger(t);
@@ -40,13 +48,13 @@ function installDailyTrigger() {
 
 // ---------------------------------------------------------------------------
 
-function runAll_() {
+function runAll_(forceWindow) {
   var p = PropertiesService.getScriptProperties();
   var cfg = { url: p.getProperty('SUPABASE_URL'), anon: p.getProperty('SUPABASE_ANON'), key: p.getProperty('RUNNER_KEY') };
   if (!cfg.url || !cfg.anon || !cfg.key) throw new Error('Set SUPABASE_URL, SUPABASE_ANON and RUNNER_KEY in Script properties.');
 
   var clients = rpc_(cfg, 'report_runner_config', { p_key: cfg.key });
-  var window = lastDays_(DAYS_BACK);
+  var window = (forceWindow && forceWindow.from) ? forceWindow : lastDays_(DAYS_BACK);
   Logger.log(clients.length + ' client sheet(s) to run.');
 
   clients.forEach(function (c) {
