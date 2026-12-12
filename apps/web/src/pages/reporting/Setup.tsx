@@ -1,0 +1,343 @@
+import PageTitle from '@/core/PageTitle';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import clsx from 'clsx';
+import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
+import { Card, Empty, ErrorBox } from '@/components/ui';
+import { Button, Input, Label, Modal, Select } from '@/components/form';
+import { useAuth } from '@/core/auth';
+import { useQuery } from '@/lib/useQuery';
+import {
+  changeCommission, fetchSetupClients, fetchSetupVendors, runnerKey, saveClient, saveVendor, SHEET_PRESETS,
+  type ColumnMap, type SetupClient, type SetupVendor,
+} from '@/lib/reporting';
+import { Switch } from './Snapshot';
+
+const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+
+function Status({ status, at, error, rows }: { status: string; at: string | null; error?: string; rows?: number | null }) {
+  if (!status) return <span className="inline-flex items-center gap-1 text-[12.5px] text-muted"><Clock size={14} /> Not run yet</span>;
+  if (status === 'ok') return (
+    <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-ok">
+      <CheckCircle2 size={14} /> {when(at)}{rows != null ? ` · ${rows} rows` : ''}
+    </span>
+  );
+  return <span title={error} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-bad"><XCircle size={14} /> {error || 'Failed'}</span>;
+}
+
+const shortUrl = (u: string) => (u.includes('docs.google.com') ? 'Google Sheet' : u.replace(/^https?:\/\//, '').slice(0, 28));
+
+export default function Setup() {
+  const { isLeadOrAdmin, isAdmin } = useAuth();
+  const clients = useQuery(fetchSetupClients);
+  const vendors = useQuery(fetchSetupVendors);
+  const [editClient, setEditClient] = useState<SetupClient | 'new' | null>(null);
+  const [editVendor, setEditVendor] = useState<{ client: SetupClient; vendor: SetupVendor | null } | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+
+  const refresh = () => { clients.refetch(); vendors.refetch(); };
+  const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
+
+  // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
+  const list = (clients.data ?? []).filter((c) => c.source_tab || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
+    .sort((a, b) => Number(b.live) - Number(a.live));
+  const rest = (clients.data ?? []).filter((c) => !list.includes(c));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageTitle to="/reporting/setup" />
+      {(err ?? clients.error ?? vendors.error) != null && <ErrorBox error={err ?? clients.error ?? vendors.error} />}
+
+      {/* how it works */}
+      <section className="rounded-2xl border border-accent/25 bg-accent/5 p-4">
+        <div className="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold text-navy">
+          <span className="rounded-lg bg-surface px-2.5 py-1 shadow-sm">Client sheet</span>
+          <ArrowRight size={16} className="text-muted" />
+          <span className="rounded-lg bg-surface px-2.5 py-1 shadow-sm">Filter by vendor’s unique ID</span>
+          <ArrowRight size={16} className="text-muted" />
+          <span className="rounded-lg bg-surface px-2.5 py-1 shadow-sm">Vendor’s commission %</span>
+          <ArrowRight size={16} className="text-muted" />
+          <span className="rounded-lg bg-surface px-2.5 py-1 shadow-sm">Vendor sheet</span>
+        </div>
+        <p className="mt-2 text-[13.5px] text-ink2">
+          Runs <b>by itself every day at 9am</b>. Nothing to download or upload. Add a client once, add its vendors,
+          and the data flows. The dashboard and Master view fill up from the same run.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={!isLeadOrAdmin} onClick={() => setEditClient('new')}><Plus size={16} /> Add client sheet</Button>
+          {isAdmin && <Button variant="ghost" onClick={() => setShowKey(true)}><KeyRound size={15} /> Runner key</Button>}
+        </div>
+      </section>
+
+      {clients.loading ? <Empty>Loading…</Empty> : list.length === 0 && (
+        <Empty>No client sheet linked yet. Click “Add client sheet”, or edit one of the accounts below.</Empty>
+      )}
+
+      {list.map((c) => {
+        const vs = (vendors.data ?? []).filter((v) => v.stream_id === c.id);
+        return (
+          <Card key={c.id}>
+            <div className="flex flex-wrap items-start gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-[17px] font-bold tracking-tight">{c.client_name}{c.sub_account ? ` · ${c.sub_account}` : ''}</h2>
+                  <Switch on={c.live} disabled={!isLeadOrAdmin} onChange={() => act(() => saveClient(c.id, { live: !c.live }))} />
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
+                  {c.source_url
+                    ? <a href={c.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent">{shortUrl(c.source_url)} <ExternalLink size={12} /></a>
+                    : <span className="text-warn">No client sheet link</span>}
+                  {c.source_tab && <span>Tab: <b>{c.source_tab}</b></span>}
+                  <span>Client gives us <b>{Number(c.client_share_pct)}%</b></span>
+                  <Status status={c.last_run_status} at={c.last_run_at} error={c.last_run_error} />
+                </div>
+              </div>
+              <div className="ml-auto flex gap-2">
+                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}><Pencil size={14} /> Edit</Button>
+                <Button className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditVendor({ client: c, vendor: null })}><Plus size={15} /> Add vendor</Button>
+              </div>
+            </div>
+
+            {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full min-w-[720px] text-[13.5px]">
+                  <thead>
+                    <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
+                      <th className="py-2 pr-3">Vendor</th><th className="py-2 pr-3">Unique IDs</th>
+                      <th className="py-2 pr-3">Vendor gets</th><th className="py-2 pr-3">Sends to</th>
+                      <th className="py-2 pr-3">Last run</th><th className="py-2 pr-3">On</th><th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vs.map((v) => (
+                      <tr key={v.id} className={clsx('border-b border-line/60 align-top', !v.active && 'opacity-50')}>
+                        <td className="py-2.5 pr-3 font-semibold">{v.partner_name}</td>
+                        <td className="py-2.5 pr-3">
+                          <div className="flex max-w-[260px] flex-wrap gap-1">
+                            {v.identifiers.slice(0, 4).map((i) => <span key={i} className="rounded bg-soft px-1.5 py-0.5 font-mono text-[12px]">{i}</span>)}
+                            {v.identifiers.length > 4 && <span className="text-[12px] text-muted">+{v.identifiers.length - 4}</span>}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap py-2.5 pr-3">
+                          {v.pass_pct == null ? <span className="text-warn">% not set</span> : <><b>{Number(v.pass_pct)}%</b> <span className="text-muted">of our share</span></>}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {v.dest_sheet_url
+                            ? <a href={v.dest_sheet_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent">Sheet · {v.dest_tab} <ExternalLink size={12} /></a>
+                            : <span className="text-muted">No sheet (email / CSV only)</span>}
+                        </td>
+                        <td className="py-2.5 pr-3">{v.dest_sheet_url ? <Status status={v.last_status} at={v.last_delivered_at} error={v.last_error} rows={v.last_rows} /> : '—'}</td>
+                        <td className="py-2.5 pr-3"><Switch on={v.active} disabled={!isLeadOrAdmin} onChange={() => act(() => saveVendor(v.id, { active: !v.active }))} /></td>
+                        <td className="py-2.5 text-right">
+                          {isLeadOrAdmin && <button className="text-[12.5px] font-semibold text-accent" onClick={() => setEditVendor({ client: c, vendor: v })}>Edit</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+
+      {rest.length > 0 && (
+        <Card title="Accounts not linked yet: click one to link its client sheet">
+          <div className="flex flex-wrap gap-2">
+            {rest.map((c) => (
+              <button key={c.id} disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}
+                className="rounded-lg border border-line px-3 py-1.5 text-[13.5px] font-medium hover:bg-canvas disabled:opacity-60">
+                {c.client_name}{c.sub_account ? ` · ${c.sub_account}` : ''} <span className="text-accent">+ link sheet</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-[12.5px] text-muted">
+            Older tools (manual CSV, per-account page) are still under <Link to="/reporting" className="text-accent">Dashboard</Link>.
+          </p>
+        </Card>
+      )}
+
+      {editClient && <ClientModal client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={() => { setEditClient(null); refresh(); }} />}
+      {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={() => { setEditVendor(null); refresh(); }} />}
+      {showKey && <KeyModal onClose={() => setShowKey(false)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null; onClose: () => void; onSaved: () => void }) {
+  const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
+  const [f, setF] = useState({
+    client: client?.client_name ?? '', account: client?.sub_account ?? '', url: client?.source_url ?? '',
+    tab: client?.source_tab ?? '', share: String(client?.client_share_pct ?? 100),
+  });
+  const [cols, setCols] = useState<ColumnMap>({
+    date: cm.date ?? '', identifier: cm.identifier ?? '', orders: cm.orders ?? '', sales: cm.sales ?? '',
+    commission: cm.commission ?? '', filter_col: cm.filter_col ?? '', filter_val: cm.filter_val ?? '',
+  });
+  const [more, setMore] = useState(!client || !cm.date);
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  function preset(k: string) {
+    const p = SHEET_PRESETS[k];
+    if (!p) return;
+    setCols({ ...p.cols });
+    setF((x) => ({ ...x, tab: p.tab || x.tab, share: String(p.share) }));
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (!cols.date || !cols.identifier || !cols.commission) { setErr(new Error('Fill the date, unique ID and commission column names (or pick a ready-made sheet type).')); return; }
+    setBusy(true);
+    try {
+      await saveClient(client?.id ?? null, {
+        client_name: f.client.trim(), sub_account: f.account.trim(), source_url: f.url.trim(), source_tab: f.tab.trim(),
+        client_share_pct: Number(f.share) || 100, column_map: cols, ...(client ? {} : { live: true }),
+      });
+      onSaved();
+    } catch (x) { setErr(x); } finally { setBusy(false); }
+  }
+
+  const c = (k: keyof ColumnMap) => ({ value: cols[k] ?? '', onChange: (e: { target: { value: string } }) => setCols({ ...cols, [k]: e.target.value }) });
+
+  return (
+    <Modal open title={client ? `Edit ${client.client_name}${client.sub_account ? ` · ${client.sub_account}` : ''}` : 'Add client sheet'} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {err !== null && <ErrorBox error={err} />}
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label>CLIENT</Label><Input required value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} placeholder="Hypd" disabled={!!client} /></div>
+          <div><Label>ACCOUNT</Label><Input value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} placeholder="Meesho" disabled={!!client} /></div>
+        </div>
+        <div><Label>CLIENT SHEET LINK</Label><Input required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label>TAB NAME</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} placeholder="Sales" /></div>
+          <div><Label>CLIENT GIVES US (%)</Label><Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} /></div>
+        </div>
+        <p className="-mt-1 text-[12.5px] text-muted">Use a copy of the client sheet if we only have view access. Share it with the company Google account that runs the script.</p>
+
+        <div className="rounded-xl border border-line p-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[13.5px] font-semibold">Columns in this sheet</span>
+            <button type="button" className="ml-auto text-[12.5px] font-semibold text-accent" onClick={() => setMore(!more)}>{more ? 'Hide' : 'Show'}</button>
+          </div>
+          <div className="mt-2">
+            <Label>READY-MADE SHEET TYPE</Label>
+            <Select defaultValue="" onChange={(e) => preset(e.target.value)}>
+              <option value="">Pick to fill the columns…</option>
+              {Object.entries(SHEET_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+            </Select>
+          </div>
+          {more && (
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div><Label>DATE COLUMN</Label><Input {...c('date')} placeholder="order_date" /></div>
+              <div><Label>UNIQUE ID COLUMN</Label><Input {...c('identifier')} placeholder="influencer_username / click id" /></div>
+              <div><Label>COMMISSION COLUMN</Label><Input {...c('commission')} placeholder="commission_value" /></div>
+              <div><Label>SALES COLUMN</Label><Input {...c('sales')} placeholder="order_value" /></div>
+              <div><Label>ORDERS COLUMN</Label><Input {...c('orders')} placeholder="empty = 1 per row" /></div>
+              <div />
+              <div><Label>ONLY ROWS WHERE</Label><Input {...c('filter_col')} placeholder="tag" /></div>
+              <div><Label>EQUALS</Label><Input {...c('filter_val')} placeholder="affiliate" /></div>
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient; vendor: SetupVendor | null; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = useState({
+    name: vendor?.partner_name ?? '', ids: (vendor?.identifiers ?? []).join(', '),
+    pct: vendor?.pass_pct == null ? '' : String(Number(vendor.pass_pct)),
+    url: vendor?.dest_sheet_url ?? '', tab: vendor?.dest_tab ?? 'Parivestra report',
+  });
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  const share = Number(client.client_share_pct) || 100;
+  const pct = f.pct === '' ? null : Number(f.pct);
+  const ours = (100 * share) / 100;
+  const theirs = pct == null ? null : Math.round(ours * pct) / 100;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    const ids = f.ids.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+    if (ids.length === 0) { setErr(new Error('Add at least one unique ID (username, click ID, tracking ID…).')); return; }
+    setBusy(true);
+    try {
+      const row = { partner_name: f.name.trim(), identifiers: ids, dest_sheet_url: f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
+      if (vendor) {
+        await saveVendor(vendor.id, row);
+        const old = vendor.pass_pct == null ? null : Number(vendor.pass_pct);
+        if (old !== pct) await changeCommission(vendor.id, pct, 'Changed on Setup page');
+      } else {
+        await saveVendor(null, { ...row, stream_id: client.id, pass_pct: pct });
+      }
+      onSaved();
+    } catch (x) { setErr(x); } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal open title={`${vendor ? 'Edit vendor' : 'Add vendor'} · ${client.client_name}${client.sub_account ? ` · ${client.sub_account}` : ''}`} onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {err !== null && <ErrorBox error={err} />}
+        <div><Label>VENDOR NAME</Label><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Affalliances" disabled={!!vendor} /></div>
+        <div>
+          <Label>UNIQUE IDS (comma or new line)</Label>
+          <textarea value={f.ids} onChange={(e) => setF({ ...f, ids: e.target.value })} rows={3}
+            className="w-full rounded-lg border border-fieldline bg-surface px-3 py-2 font-mono text-[13px] outline-none focus:border-accent"
+            placeholder="reet_home, ayush80, sayan07" />
+          <p className="mt-1 text-[12px] text-muted">The username / click ID / tracking ID in the client sheet that belongs to this vendor. Capitals and spaces don’t matter.</p>
+        </div>
+        <div>
+          <Label>VENDOR GETS (% OF OUR SHARE)</Label>
+          <Input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} placeholder="50" />
+          <p className="mt-1 text-[12.5px] text-ink2">
+            Example: ₹100 commission in the client sheet → we get ₹{ours.toFixed(0)} ({share}%)
+            {theirs != null && <> → vendor gets <b>₹{theirs.toFixed(2)}</b>, we keep ₹{(ours - theirs).toFixed(2)}</>}
+          </p>
+        </div>
+        <div className="grid grid-cols-[1fr_auto] gap-3">
+          <div><Label>VENDOR SHEET LINK</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
+          <div className="w-40"><Label>TAB</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} /></div>
+        </div>
+        <p className="-mt-1 text-[12.5px] text-muted">The script writes the vendor’s rows into this tab every day (same columns as the client sheet, commission replaced by the vendor’s). Leave empty if the vendor only gets email.</p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy}>{busy ? 'Saving…' : 'Save vendor'}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function KeyModal({ onClose }: { onClose: () => void }) {
+  const [key, setKey] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  return (
+    <Modal open title="Install the daily runner (once)" onClose={onClose}>
+      <ol className="ml-4 list-decimal space-y-1.5 text-[13.5px] text-ink2">
+        <li>On the company Google account that can open all client and vendor sheets, go to <b>script.google.com</b> → New project.</li>
+        <li>Paste <span className="font-mono">integrations/apps-script/parivestra_runner.gs</span> from the repo.</li>
+        <li>Project settings → Script properties: <span className="font-mono">SUPABASE_URL</span>, <span className="font-mono">SUPABASE_ANON</span>, <span className="font-mono">RUNNER_KEY</span> (below).</li>
+        <li>Run <span className="font-mono">installDailyTrigger</span> once, then <span className="font-mono">runNow</span> to test.</li>
+      </ol>
+      {err !== null && <div className="mt-3"><ErrorBox error={err} /></div>}
+      <div className="mt-4 rounded-lg border border-line bg-canvas p-3">
+        <div className="text-[12px] font-semibold text-muted">RUNNER KEY · keep it inside the script only</div>
+        {key ? <div className="mt-1 break-all font-mono text-[13px]">{key}</div>
+          : <Button variant="ghost" className="mt-2 !py-1.5" onClick={async () => { try { setKey(await runnerKey()); } catch (x) { setErr(x); } }}>Show key</Button>}
+      </div>
+    </Modal>
+  );
+}

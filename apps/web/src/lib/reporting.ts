@@ -310,3 +310,49 @@ export function downloadText(name: string, text: string) {
 
 export const pick = (c: MatrixCell | PidRow, p: Period, f: 'gross' | 'passed' | 'orders') =>
   Number((c as unknown as Record<string, number>)[`${f}_${p}`] ?? 0);
+
+// ---------------------------------------------------------------------------
+// Setup: one place to link a client sheet to vendors (runs by itself daily)
+// ---------------------------------------------------------------------------
+export interface SetupClient {
+  id: string; client_name: string; sub_account: string; source_url: string; source_tab: string;
+  client_share_pct: number; live: boolean; column_map: Partial<ColumnMap>;
+  last_run_at: string | null; last_run_status: string; last_run_error: string;
+}
+export interface SetupVendor {
+  id: string; stream_id: string; partner_name: string; identifiers: string[]; pass_pct: number | null;
+  dest_sheet_url: string; dest_tab: string; active: boolean;
+  last_delivered_at: string | null; last_status: string; last_rows: number | null; last_error: string;
+}
+
+export const fetchSetupClients = async () =>
+  unwrap(await supabase.from('report_streams')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, column_map, last_run_at, last_run_status, last_run_error')
+    .order('client_name').order('sub_account')) as SetupClient[];
+
+export const fetchSetupVendors = async () =>
+  unwrap(await supabase.from('report_destinations')
+    .select('id, stream_id, partner_name, identifiers, pass_pct, dest_sheet_url, dest_tab, active, last_delivered_at, last_status, last_rows, last_error')
+    .order('partner_name')) as SetupVendor[];
+
+export const saveClient = async (id: string | null, row: Partial<SetupClient> & { pipeline_type?: number }) =>
+  id
+    ? unwrap(await supabase.from('report_streams').update(row).eq('id', id).select('id').single()) as { id: string }
+    : unwrap(await supabase.from('report_streams').insert({ pipeline_type: 1, ...row }).select('id').single()) as { id: string };
+
+export const saveVendor = async (id: string | null, row: Partial<SetupVendor>) =>
+  id
+    ? unwrap(await supabase.from('report_destinations').update(row).eq('id', id).select('id'))
+    : unwrap(await supabase.from('report_destinations').insert(row).select('id'));
+
+export const runnerKey = async () => unwrap(await supabase.rpc('report_runner_key')) as string;
+
+/** Ready-made column names for client sheets we already know. */
+export const SHEET_PRESETS: Record<string, { label: string; tab: string; share: number; cols: ColumnMap }> = {
+  hypd_meesho: { label: 'Hypd · Meesho (Sales tab)', tab: 'Sales', share: 70,
+    cols: { date: 'order_date', identifier: 'influencer_username', orders: '', sales: 'order_value', commission: 'commission_value', filter_col: 'tag', filter_val: 'affiliate' } },
+  hypd_amazon: { label: 'Hypd · Amazon (Amazon Earning tab)', tab: 'Amazon Earning', share: 70,
+    cols: { date: 'Date shipped', identifier: 'Hypd_Username', orders: 'Quantity', sales: 'Revenue', commission: 'Earnings', filter_col: '', filter_val: '' } },
+  custom: { label: 'Other sheet (type column names)', tab: '', share: 100,
+    cols: { date: '', identifier: '', orders: '', sales: '', commission: '', filter_col: '', filter_val: '' } },
+};
