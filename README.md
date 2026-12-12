@@ -31,6 +31,7 @@ supabase/
   migrations/0011_reporting_master.sql Master view (demand × supply, PID level), CSV export, email automation
   migrations/0012_report_email_templates.sql  The two vendor mail templates (delivery team, AppsFlyer Stats)
   migrations/0013_reporting_autorun.sql      One daily runner: client sheet → vendor sheets (Setup page, client share %)
+  migrations/0014_everyone_admin_for_now.sql  Everyone full access for now (roles later)
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -45,7 +46,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0013),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0014),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.
