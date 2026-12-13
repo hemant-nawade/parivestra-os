@@ -7,7 +7,7 @@ import { Card, Empty, ErrorBox } from '@/components/ui';
 import { useAuth } from '@/core/auth';
 import { fetchDeals } from '@/lib/core';
 import { supabase } from '@/lib/supabase';
-import { addAdjustment, confirmEntry, createProofSignedUrl, fetchEntries, rejectEntry, reportRevenue, type RevenueEntry, type RevenueStatus } from '@/lib/pulse';
+import { addAdjustment, confirmEntry, createProofSignedUrl, fetchEntries, rejectEntry, reportRevenue, type RevenueEntry, type RevenueStatus, findDuplicateEntry } from '@/lib/pulse';
 import { useQuery } from '@/lib/useQuery';
 import { inr } from '@/lib/format';
 
@@ -62,6 +62,7 @@ function ReportModal({ open, deals, onClose, onSaved }: { open: boolean; deals: 
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [dupOk, setDupOk] = useState('');
   // Party names are fetched with the existing deals' foreign-key IDs.
   const [partyNames, setPartyNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
@@ -75,7 +76,13 @@ function ReportModal({ open, deals, onClose, onSaved }: { open: boolean; deals: 
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(null);
     try {
+      const key = `${dealId}|${entryDate}|${Number(amount)}`;
+      if (dupOk !== key && await findDuplicateEntry(dealId, entryDate, Number(amount))) {
+        setDupOk(key);
+        throw new Error(`This deal already has ${inr(Number(amount))} on ${entryDate}. Already added? If this is a second, separate payment, press Save again.`);
+      }
       await reportRevenue({ dealId, entryDate, amount: Number(amount), proofFile, note });
+      setDupOk('');
       setDealId(''); setAmount(''); setProofFile(undefined); setNote(''); onSaved(); onClose();
     } catch (err) { setError(err); } finally { setBusy(false); }
   }

@@ -50,7 +50,7 @@ const WORDS: [string, string][] = [
   ['Unique ID', 'The username, click ID, tracking ID or PID in the client data that tells us which vendor made the sale. Capitals and spaces don’t matter.'],
   ['Client gives us %', 'Our share of the commission in the client sheet. Hypd gives us 70%.'],
   ['Vendor gets %', 'Of OUR share. ₹100 in the sheet → we get ₹70 → vendor at 50% gets ₹35, we keep ₹35.'],
-  ['MRR / WRR / DRR', 'Commission this month / last 7 days / per day this month.'],
+  ['MRR / WRR / DRR', 'Commission this month / last 7 days / per working day this month (Mon–Sat, minus holidays, same as Deal health).'],
   ['MRC / WRC / DRC', 'Same, but only what we keep.'],
   ['✅ / ❌', 'Did today’s automatic run work for this client or vendor. Hover ❌ to see why.'],
 ];

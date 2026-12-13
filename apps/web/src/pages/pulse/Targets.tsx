@@ -5,7 +5,7 @@ import { Button, Input, Label, Select } from '@/components/form';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { useAuth } from '@/core/auth';
 import { fetchActors, fetchDeals, fetchParties } from '@/lib/core';
-import { fetchTargets, setTarget } from '@/lib/pulse';
+import { addHoliday, fetchHolidays, fetchTargets, removeHoliday, setTarget } from '@/lib/pulse';
 import { useQuery } from '@/lib/useQuery';
 import { inr } from '@/lib/format';
 
@@ -45,7 +45,29 @@ export default function Targets() {
     </Card>
     <Card title={`Targets for ${new Date(`${month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}`} right={`${targets.data?.length ?? 0} deals`}>
       {targets.error !== null && <ErrorBox error={targets.error} />}
-      {targets.loading && !targets.data ? <Empty>Loading targets…</Empty> : (targets.data ?? []).length === 0 ? <Empty>No targets set for this month.</Empty> : <div className="overflow-x-auto"><table className="w-full border-collapse"><thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted"><th className="pb-2">Deal</th><th className="pb-2">Target</th><th className="pb-2">Set by</th><th className="pb-2">Updated</th></tr></thead><tbody className="text-[13px] text-ink2">{(targets.data ?? []).map((t) => { const d = (deals.data ?? []).find((x) => x.id === t.deal_id); return <tr key={t.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 font-semibold text-navy">{d ? `${partyNames.get(d.brand_id) ?? 'Brand'} × ${partyNames.get(d.partner_id) ?? 'Partner'}` : 'Deal'}</td><td className="py-2.5">{inr(Number(t.amount))}</td><td className="py-2.5">{actorName(t.set_by)}</td><td className="py-2.5">{new Date(t.created_at).toLocaleDateString()}</td></tr>; })}</tbody></table></div>}
+      {targets.loading && !targets.data ? <Empty>Loading targets…</Empty> : (targets.data ?? []).length === 0 ? <Empty>No targets set for this month.</Empty> : <div className="overflow-x-auto"><table className="w-full border-collapse"><thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted"><th className="pb-2">Deal</th><th className="pb-2">Target</th><th className="pb-2">Set by</th><th className="pb-2">Updated</th></tr></thead><tbody className="text-[13px] text-ink2">{(targets.data ?? []).map((t) => { const d = (deals.data ?? []).find((x) => x.id === t.deal_id); return <tr key={t.id} className="border-b border-line/60 last:border-0"><td className="py-2.5 font-semibold text-navy">{d ? `${partyNames.get(d.brand_id) ?? 'Brand'} × ${partyNames.get(d.partner_id) ?? 'Partner'}` : 'Deal'}</td><td className="py-2.5">{inr(Number(t.amount))}</td><td className="py-2.5">{actorName(t.set_by)}</td><td className="py-2.5">{new Date(t.updated_at ?? t.created_at).toLocaleDateString('en-IN')}</td></tr>; })}</tbody></table></div>}
     </Card>
+      <HolidaysCard canEdit={isLeadOrAdmin} />
   </div>;
+}
+
+function HolidaysCard({ canEdit }: { canEdit: boolean }) {
+  const list = useQuery(fetchHolidays);
+  const [day, setDay] = useState('');
+  const [label, setLabel] = useState('');
+  const [err, setErr] = useState<unknown>(null);
+  const run = async (f: () => Promise<void>) => { setErr(null); try { await f(); list.refetch(); } catch (x) { setErr(x); } };
+  return <Card title="Holidays (not counted as working days)" right={`${list.data?.length ?? 0} this year`}>
+    {err !== null && <ErrorBox error={err} />}
+    {canEdit && <form className="mb-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (day) run(async () => { await addHoliday(day, label); setDay(''); setLabel(''); }); }}>
+      <div><Label>DATE</Label><Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="!w-44" /></div>
+      <div className="min-w-[180px] flex-1"><Label>NAME</Label><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Diwali" /></div>
+      <Button type="submit" disabled={!day}>Add holiday</Button>
+    </form>}
+    {(list.data ?? []).length === 0 ? <Empty>No holidays added. Sundays are already skipped.</Empty> :
+      <div className="flex flex-wrap gap-2">{(list.data ?? []).map((h) => <span key={h.day} className="inline-flex items-center gap-2 rounded-lg border border-line px-2.5 py-1 text-[13px]">
+        <b>{new Date(`${h.day}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</b> {h.label}
+        {canEdit && <button type="button" className="text-muted hover:text-bad" title="Remove" onClick={() => run(() => removeHoliday(h.day))}>×</button>}
+      </span>)}</div>}
+  </Card>;
 }

@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react';
 import { Badge, Select } from '@/components/form';
 import { Card, Empty, ErrorBox, Stat } from '@/components/ui';
 import { useQuery } from '@/lib/useQuery';
-import { fetchDrrBoard, type DrrColour } from '@/lib/pulse';
+import { fetchDrrBoard, flagBehindDeals, type DrrColour } from '@/lib/pulse';
+import { Button } from '@/components/form';
+import { useAuth } from '@/core/auth';
 import { inr, pct } from '@/lib/format';
 import type { Track } from '@/lib/core';
 
@@ -12,6 +14,9 @@ const COLOUR_TONE: Record<DrrColour, 'ok' | 'warn' | 'bad' | 'muted'> = { green:
 
 export default function DrrBoard() {
   const board = useQuery(fetchDrrBoard);
+  const { isLeadOrAdmin } = useAuth();
+  const [flagMsg, setFlagMsg] = useState('');
+  const [flagErr, setFlagErr] = useState<unknown>(null);
   const [track, setTrack] = useState<'all' | Track>('all');
   const [colour, setColour] = useState<'all' | DrrColour>('all');
   const rows = useMemo(() => (board.data ?? []).filter((r) =>
@@ -34,6 +39,11 @@ export default function DrrBoard() {
         <PageTitle to="/pulse" />
       </div>
       {board.error !== null && <ErrorBox error={board.error} />}
+      {flagErr !== null && <ErrorBox error={flagErr} />}
+      {isLeadOrAdmin && <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink2">
+        <Button variant="ghost" className="!py-1.5" onClick={async () => { setFlagErr(null); try { const n = await flagBehindDeals(); setFlagMsg(n ? `${n} recovery task${n > 1 ? 's' : ''} created` : 'Every behind deal already has a task'); } catch (x) { setFlagErr(x); } }}>Check behind deals now</Button>
+        <span>{flagMsg || 'Runs by itself every morning at 10. Creates a recovery task for each “Behind” deal that has none.'}</span>
+      </div>}
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <Stat label="Target this month" value={inr(target)} />
         <Stat label="Confirmed so far" value={inr(confirmed)} sub={noTargetMoney > 0 ? `+ ${inr(noTargetMoney)} from deals with no target` : `across ${withTarget.length} deals with a target`} />
@@ -52,7 +62,7 @@ export default function DrrBoard() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1050px] border-collapse">
               <thead><tr className="border-b border-line text-left text-[12.5px] font-semibold text-muted">
-                <th className="pb-2 pr-3">Deal</th><th className="pb-2 pr-3">Owner</th><th className="pb-2 pr-3">Status</th><th className="pb-2 pr-3">Month target</th><th className="pb-2 pr-3">Should earn per day</th><th className="pb-2 pr-3">Earning per day</th><th className="pb-2 pr-3">Still to earn</th><th className="pb-2 pr-3">Needed per day now</th><th className="pb-2">Month-end estimate</th>
+                <th className="pb-2 pr-3">Deal</th><th className="pb-2 pr-3">Owner</th><th className="pb-2 pr-3">Status</th><th className="pb-2 pr-3">Month target</th><th className="pb-2 pr-3">Should earn per day</th><th className="pb-2 pr-3">Received per day</th><th className="pb-2 pr-3">Still to earn</th><th className="pb-2 pr-3">Needed per day now</th><th className="pb-2">Month-end estimate</th>
               </tr></thead>
               <tbody className="text-[13px] text-ink2">
                 {rows.map((r) => <tr key={r.deal_id} className="border-b border-line/60 last:border-0">
@@ -67,7 +77,7 @@ export default function DrrBoard() {
           </div>
         )}
       </Card>
-      <p className="text-[11.5px] text-muted">How it works: “Earning per day” = money confirmed so far ÷ working days passed (Mon–Sat). On track = 100% or more of target pace, Almost there = 80–99%, Behind = below 80%. Money not yet checked by finance is not counted. (Team term: DRR = daily run rate.)</p>
+      <p className="text-[11.5px] text-muted">How it works: “Received per day” = money confirmed in Money received so far ÷ working days passed (Mon–Sat). On track = 100% or more of target pace, Almost there = 80–99%, Behind = below 80%. Money not yet checked by finance is not counted. (Team term: DRR = daily run rate.)</p>
     </div>
   );
 }

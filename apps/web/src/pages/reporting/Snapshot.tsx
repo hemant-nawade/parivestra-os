@@ -38,7 +38,7 @@ export default function Snapshot() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Stat label="Revenue this month (MRR)" value={inr(sum('mrr'))} sub={`week ${inr(sum('wrr'))} · per day ${inr(sum('drr'))}`} />
+        <Stat label="Revenue this month (MRR)" value={inr(sum('mrr'))} sub={`week ${inr(sum('wrr'))} · earned per day ${inr(sum('drr'))}`} />
         <Stat label="We keep this month (MRC)" value={inr(sum('mrc'))} sub={`week ${inr(sum('wrc'))} · per day ${inr(sum('drc'))}`} tone="ok" />
         <Stat label="Passed to partners" value={inr(sum('passed_mtd'))} sub="this month" />
         <Stat label="Pipelines on" value={`${live.length} of ${all.length}`} sub={`${all.reduce((a, k) => a + Number(k.partners), 0)} partner links`} />
@@ -65,7 +65,7 @@ export default function Snapshot() {
                 <tr className="border-b border-line text-[12.5px] font-semibold text-muted">
                   <th className="pb-2 pr-3">Client</th><th className="pb-2 pr-3">Type</th><th className="pb-2 pr-3">On / off</th>
                   <th className="pb-2 pr-3">Partners</th><th className="pb-2 pr-3">MRR</th><th className="pb-2 pr-3">MRC</th>
-                  <th className="pb-2 pr-3">Per day (DRR)</th><th className="pb-2 pr-3">Last data</th><th className="pb-2">Problems</th>
+                  <th className="pb-2 pr-3">Earned per day (DRR)</th><th className="pb-2 pr-3">Last data</th><th className="pb-2">Problems</th>
                 </tr>
               </thead>
               <tbody>

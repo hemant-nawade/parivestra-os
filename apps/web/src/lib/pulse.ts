@@ -36,6 +36,7 @@ export interface TargetRow {
   amount: number;
   set_by: string;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface RevenueEntry {
@@ -166,30 +167,12 @@ export async function reportRevenue(input: {
   const storagePath = `${actorId}/${input.dealId}/${crypto.randomUUID()}-${safeName}`;
   const upload = await supabase.storage.from('proofs').upload(storagePath, input.proofFile, { upsert: false });
   if (upload.error) throw upload.error;
-  // Bucket is private: store the object path. The UI creates short-lived signed links when needed.
-  const proofPath = storagePath;
-  const inserted = await supabase.from('revenue_entries').insert({
-    deal_id: input.dealId,
-    entry_date: input.entryDate,
-    amount: input.amount,
-    status: 'reported',
-    proof_url: proofPath,
-    note: input.note?.trim() || null,
-    reported_by: actorId,
-  }).select('*').single();
-  if (inserted.error) throw inserted.error;
-  const entry = inserted.data as RevenueEntry;
-  const expectation = await supabase.rpc('record_expectation', {
-    p_subject_type: 'revenue_entry',
-    p_subject_id: entry.id,
-    p_actor_id: actorId,
-    p_metric: 'amount',
-    p_metric_kind: 'numeric',
-    p_expected_value: input.amount,
-    p_confidence: 1,
-    p_basis: 'Amount reported in Pulse Revenue with supporting proof.',
+  // Entry + expectation are saved in one database step, so a failure never leaves half a save behind.
+  const saved = await supabase.rpc('pulse_report_revenue', {
+    p_deal: input.dealId, p_date: input.entryDate, p_amount: input.amount, p_proof: storagePath, p_note: input.note ?? null,
   });
-  if (expectation.error) throw expectation.error;
+  if (saved.error) throw saved.error;
+  const entry = saved.data as RevenueEntry;
   return entry;
 }
 
@@ -311,4 +294,32 @@ export async function createProofSignedUrl(path: string): Promise<string> {
   const result = await supabase.storage.from('proofs').createSignedUrl(path, 60 * 30);
   if (result.error) throw result.error;
   return result.data.signedUrl;
+}
+
+/** Same deal, same date, same amount, not rejected: probably added already. */
+export async function findDuplicateEntry(dealId: string, entryDate: string, amount: number): Promise<boolean> {
+  const { data, error } = await supabase.from('revenue_entries').select('id')
+    .eq('deal_id', dealId).eq('entry_date', entryDate).eq('amount', amount).neq('status', 'rejected').limit(1);
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+export interface Holiday { day: string; label: string }
+export const fetchHolidays = async (): Promise<Holiday[]> => {
+  const { data, error } = await supabase.from('pulse_holidays').select('day, label').gte('day', todayIST().slice(0, 4) + '-01-01').order('day');
+  if (error) throw error;
+  return (data ?? []) as Holiday[];
+};
+export async function addHoliday(day: string, label: string): Promise<void> {
+  const { error } = await supabase.from('pulse_holidays').upsert({ day, label: label.trim() || 'Holiday' });
+  if (error) throw error;
+}
+export async function removeHoliday(day: string): Promise<void> {
+  const { error } = await supabase.from('pulse_holidays').delete().eq('day', day);
+  if (error) throw error;
+}
+export async function flagBehindDeals(): Promise<number> {
+  const { data, error } = await supabase.rpc('pulse_flag_red_deals');
+  if (error) throw error;
+  return Number(data ?? 0);
 }
