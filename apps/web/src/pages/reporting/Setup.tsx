@@ -63,7 +63,8 @@ export default function Setup() {
         </div>
         <p className="mt-2 text-[13.5px] text-ink2">
           Runs <b>by itself every day at 9am</b>. Nothing to download or upload. Add a client once, add its vendors,
-          and the data flows. The dashboard and Master view fill up from the same run.
+          and the data flows. The dashboard, Master view and the Brain fill up from the same run.
+          New here? Read the <Link to="/reporting/guide" className="font-semibold text-accent">Guide (Type 1–4)</Link>.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={!isLeadOrAdmin} onClick={() => setEditClient('new')}><Plus size={16} /> Add client sheet</Button>

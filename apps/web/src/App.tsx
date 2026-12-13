@@ -26,6 +26,7 @@ import StreamDetail from '@/pages/reporting/StreamDetail';
 import MasterView from '@/pages/reporting/MasterView';
 import Reports from '@/pages/reporting/Reports';
 import Setup from '@/pages/reporting/Setup';
+import Guide from '@/pages/reporting/Guide';
 // EOD + SLM (Shravani)
 import EodRoutes from '@/features/eod/routes';
 
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="/reporting/reports" element={<Reports />} />
         <Route path="/reporting/accounts" element={<Navigate to="/reporting/setup" replace />} />
         <Route path="/reporting/setup" element={<Setup />} />
+        <Route path="/reporting/guide" element={<Guide />} />
         <Route path="/reporting/:id" element={<StreamDetail />} />
 
         {/* ───── MODULE ROUTES ─────────────────────────────────────────────

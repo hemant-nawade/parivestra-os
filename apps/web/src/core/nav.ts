@@ -1,5 +1,5 @@
 import {
-  BarChart3, Workflow, Settings2, Grid3x3, Mail, Building2, CheckSquare, ClipboardList, GitBranch, Home, IndianRupee, Lightbulb,
+  BarChart3, Workflow, Settings2, BookOpen, Grid3x3, Mail, Building2, CheckSquare, ClipboardList, GitBranch, Home, IndianRupee, Lightbulb,
   Megaphone, Radar, Link2, Target, TrendingUp, Users, Crosshair, Contact,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +35,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Reporting',
     pages: [
+      { to: '/reporting/guide', label: 'Guide (Type 1–4)', icon: BookOpen, title: 'Reporting guide', subtitle: 'What Type 1–4 mean, how the money is split, and how to add a new account.', tech: 'Reporting · how it works' },
       { to: '/reporting/setup', label: 'Setup (client → vendor)', icon: Settings2, title: 'Setup: client → vendor', subtitle: 'Link a client sheet once, add each vendor with its unique IDs and %. Data goes to every vendor sheet by itself every day.', tech: 'Reporting · automatic runner' },
       { to: '/reporting/master', label: 'Master view', icon: Grid3x3, title: 'Master view', subtitle: 'Every demand account against every supply partner, down to the PID: what goes to whom today, this week and this month.', tech: 'Reporting · demand × supply' },
       { to: '/reporting', label: 'Dashboard', icon: Workflow, title: 'Reporting dashboard', subtitle: 'Weekly and monthly totals per account: revenue (WRR / MRR / DRR) and what we keep (WRC / MRC / DRC).', tech: 'Business snapshot' },
