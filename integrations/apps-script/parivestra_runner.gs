@@ -70,7 +70,7 @@ function runAll_(forceWindow) {
         });
       }
       done_(cfg, c.id, null, 'ok', src.ingest.length, '');
-      Logger.log(label + ': ' + src.ingest.length + ' row(s) read.');
+      Logger.log(label + ': ' + src.ingest.length + ' row(s) read, ' + src.dupes + ' duplicate row(s) skipped.');
     } catch (e) {
       done_(cfg, c.id, null, 'error', null, String(e.message || e));
       Logger.log(label + ' FAILED: ' + e);
@@ -118,9 +118,13 @@ function readClient_(c, window) {
   });
   var want = String(cols.filter_val || '').trim().toLowerCase();
 
-  var rows = [], ingest = [];
+  var rows = [], ingest = [], seen = {}, dupes = 0;
   values.forEach(function (r) {
     if (idx.filter >= 0 && want && String(r[idx.filter]).trim().toLowerCase() !== want) return;
+    // Logic sheet step 6: a duplicate is the WHOLE row repeated, not one cell
+    var key = JSON.stringify(r);
+    if (seen[key]) { dupes++; return; }
+    seen[key] = true;
     var d = isoDate_(r[idx.date]);
     if (!d || d < window.from || d > window.to) return;
     var id = cleanId_(r[idx.id]);
@@ -132,7 +136,7 @@ function readClient_(c, window) {
       commission: String(r[idx.comm])
     });
   });
-  return { header: header, rows: rows, ingest: ingest, idx: idx };
+  return { header: header, rows: rows, ingest: ingest, idx: idx, dupes: dupes };
 }
 
 /** Writes one vendor's rows into its tab: same columns as the client sheet, commission replaced by the vendor's. */

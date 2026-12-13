@@ -1,5 +1,5 @@
 import PageTitle from '@/core/PageTitle';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
@@ -36,6 +36,7 @@ export default function Setup() {
   const [editVendor, setEditVendor] = useState<{ client: SetupClient; vendor: SetupVendor | null } | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const [saved, setSaved] = useState('');
 
   const refresh = () => { clients.refetch(); vendors.refetch(); };
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
@@ -49,6 +50,12 @@ export default function Setup() {
     <div className="flex flex-col gap-4">
       <PageTitle to="/reporting/setup" />
       {(err ?? clients.error ?? vendors.error) != null && <ErrorBox error={err ?? clients.error ?? vendors.error} />}
+      {saved && (
+        <div className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok/10 px-4 py-2.5 text-[14px] font-semibold text-ok">
+          <CheckCircle2 size={16} /> Saved: {saved}
+          <button className="ml-auto text-[12.5px] font-semibold text-ok/80" onClick={() => setSaved('')}>Close</button>
+        </div>
+      )}
 
       {/* how it works */}
       <section className="rounded-2xl border border-accent/25 bg-accent/5 p-4">
@@ -160,8 +167,8 @@ export default function Setup() {
         </Card>
       )}
 
-      {editClient && <ClientModal client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={() => { setEditClient(null); refresh(); }} />}
-      {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={() => { setEditVendor(null); refresh(); }} />}
+      {editClient && <ClientModal client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={(n) => { setEditClient(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+      {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={(n) => { setEditVendor(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       {showKey && <KeyModal onClose={() => setShowKey(false)} />}
     </div>
   );
@@ -169,7 +176,18 @@ export default function Setup() {
 
 // ---------------------------------------------------------------------------
 
-function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null; onClose: () => void; onSaved: () => void }) {
+function Field({ label, hint, required, missing, children }: { label: string; hint?: string; required?: boolean; missing?: boolean; children: ReactNode }) {
+  return (
+    <div>
+      <Label>{label}{required && <span className="text-bad"> *</span>}</Label>
+      <div className={clsx(missing && '[&_input]:!border-bad [&_input]:!bg-bad/5')}>{children}</div>
+      {missing ? <p className="mt-1 text-[12px] font-medium text-bad">Fill this in</p>
+        : hint ? <p className="mt-1 text-[12px] text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null; onClose: () => void; onSaved: (name: string) => void }) {
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
     client: client?.client_name ?? '', account: client?.sub_account ?? '', url: client?.source_url ?? '',
@@ -179,73 +197,101 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
     date: cm.date ?? '', identifier: cm.identifier ?? '', orders: cm.orders ?? '', sales: cm.sales ?? '',
     commission: cm.commission ?? '', filter_col: cm.filter_col ?? '', filter_val: cm.filter_val ?? '',
   });
-  const [more, setMore] = useState(!client || !cm.date);
+  const [tried, setTried] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   function preset(k: string) {
     const p = SHEET_PRESETS[k];
-    if (!p) return;
+    if (!p || k === 'custom') return;            // "type them myself" keeps what is already typed
     setCols({ ...p.cols });
     setF((x) => ({ ...x, tab: p.tab || x.tab, share: String(p.share) }));
   }
 
+  const need = {
+    client: !f.client.trim(), url: !f.url.trim(), tab: !f.tab.trim(),
+    date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: !cols.commission.trim(),
+    share: !(Number(f.share) > 0 && Number(f.share) <= 100),
+  };
+  const missing = Object.values(need).filter(Boolean).length;
+  const miss = (k: keyof typeof need) => tried && need[k];
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr(null);
-    if (!cols.date || !cols.identifier || !cols.commission) { setErr(new Error('Fill the date, unique ID and commission column names (or pick a ready-made sheet type).')); return; }
+    setTried(true);
+    if (missing > 0) return;
     setBusy(true);
     try {
       await saveClient(client?.id ?? null, {
         client_name: f.client.trim(), sub_account: f.account.trim(), source_url: f.url.trim(), source_tab: f.tab.trim(),
-        client_share_pct: Number(f.share) || 100, column_map: cols, ...(client ? {} : { live: true }),
+        client_share_pct: Number(f.share), column_map: cols, ...(client ? {} : { live: true }),
       });
-      onSaved();
+      onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
     } catch (x) { setErr(x); } finally { setBusy(false); }
   }
 
   const c = (k: keyof ColumnMap) => ({ value: cols[k] ?? '', onChange: (e: { target: { value: string } }) => setCols({ ...cols, [k]: e.target.value }) });
+  const step = 'rounded-xl border border-line p-3 flex flex-col gap-3';
+  const stepTitle = 'text-[13.5px] font-semibold text-navy';
 
   return (
     <Modal open title={client ? `Edit ${client.client_name}${client.sub_account ? ` · ${client.sub_account}` : ''}` : 'Add client sheet'} onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        {err !== null && <ErrorBox error={err} />}
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>CLIENT</Label><Input required value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} placeholder="Hypd" disabled={!!client} /></div>
-          <div><Label>ACCOUNT</Label><Input value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} placeholder="Meesho" disabled={!!client} /></div>
-        </div>
-        <div><Label>CLIENT SHEET LINK</Label><Input required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>TAB NAME</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} placeholder="Sales" /></div>
-          <div><Label>CLIENT GIVES US (%)</Label><Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} /></div>
-        </div>
-        <p className="-mt-1 text-[12.5px] text-muted">Use a copy of the client sheet if we only have view access. Share it with the company Google account that runs the script.</p>
-
-        <div className="rounded-xl border border-line p-3">
-          <div className="flex items-center gap-2">
-            <span className="text-[13.5px] font-semibold">Columns in this sheet</span>
-            <button type="button" className="ml-auto text-[12.5px] font-semibold text-accent" onClick={() => setMore(!more)}>{more ? 'Hide' : 'Show'}</button>
+      <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
+        <div className={step}>
+          <div className={stepTitle}>1. Client</div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Client" required missing={miss('client')}><Input value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} placeholder="e.g. LehLah" disabled={!!client} /></Field>
+            <Field label="Account" hint="Optional"><Input value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} placeholder="e.g. Nykaa" disabled={!!client} /></Field>
           </div>
-          <div className="mt-2">
-            <Label>READY-MADE SHEET TYPE</Label>
+          <Field label="Client gives us (%)" required missing={miss('share')} hint="Our share of the commission in this sheet. Hypd = 70.">
+            <Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} />
+          </Field>
+        </div>
+
+        <div className={step}>
+          <div className={stepTitle}>2. Client sheet</div>
+          <Field label="Sheet link" required missing={miss('url')} hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
+            <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" />
+          </Field>
+          <Field label="Tab name" required missing={miss('tab')} hint="The tab name at the bottom of the sheet, exactly as written. e.g. Sales">
+            <Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} />
+          </Field>
+        </div>
+
+        <div className={step}>
+          <div className={stepTitle}>3. Columns in that tab</div>
+          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading from <b>row 1</b> of the tab, exactly as written. Capitals don’t matter.</p>
+          <div>
+            <Label>Shortcut for a sheet we already know</Label>
             <Select defaultValue="" onChange={(e) => preset(e.target.value)}>
-              <option value="">Pick to fill the columns…</option>
-              {Object.entries(SHEET_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+              <option value="">None, I’ll type the headings below</option>
+              {Object.entries(SHEET_PRESETS).filter(([k]) => k !== 'custom').map(([k, p]) => <option key={k} value={k}>Fill for {p.label}</option>)}
             </Select>
           </div>
-          {more && (
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div><Label>DATE COLUMN</Label><Input {...c('date')} placeholder="order_date" /></div>
-              <div><Label>UNIQUE ID COLUMN</Label><Input {...c('identifier')} placeholder="influencer_username / click id" /></div>
-              <div><Label>COMMISSION COLUMN</Label><Input {...c('commission')} placeholder="commission_value" /></div>
-              <div><Label>SALES COLUMN</Label><Input {...c('sales')} placeholder="order_value" /></div>
-              <div><Label>ORDERS COLUMN</Label><Input {...c('orders')} placeholder="empty = 1 per row" /></div>
-              <div />
-              <div><Label>ONLY ROWS WHERE</Label><Input {...c('filter_col')} placeholder="tag" /></div>
-              <div><Label>EQUALS</Label><Input {...c('filter_val')} placeholder="affiliate" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Date column" required missing={miss('date')}><Input {...c('date')} /></Field>
+            <Field label="Unique ID column" required missing={miss('identifier')} hint="Username / click ID / tracking ID"><Input {...c('identifier')} /></Field>
+            <Field label="Commission column" required missing={miss('commission')}><Input {...c('commission')} /></Field>
+            <Field label="Sales column" hint="Optional"><Input {...c('sales')} /></Field>
+            <Field label="Orders column" hint="Optional. Empty = each row is 1 order"><Input {...c('orders')} /></Field>
+          </div>
+          <div>
+            <div className="text-[12.5px] font-semibold text-ink2">Only some rows? (optional)</div>
+            <div className="mt-1 grid grid-cols-2 gap-3">
+              <Field label="Column"><Input {...c('filter_col')} /></Field>
+              <Field label="Must equal"><Input {...c('filter_val')} /></Field>
             </div>
-          )}
+            <p className="mt-1 text-[12px] text-muted">For Hypd Meesho: column “tag” must equal “affiliate”. Leave both empty to take every row.</p>
+          </div>
         </div>
+
+        {tried && missing > 0 && (
+          <div className="rounded-lg border border-bad/30 bg-bad/5 px-3 py-2 text-[13px] font-medium text-bad">
+            {missing} required {missing === 1 ? 'box is' : 'boxes are'} empty (marked in red above). Nothing saved yet.
+          </div>
+        )}
+        {err !== null && <ErrorBox error={err} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
@@ -255,7 +301,7 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
   );
 }
 
-function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient; vendor: SetupVendor | null; onClose: () => void; onSaved: () => void }) {
+function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient; vendor: SetupVendor | null; onClose: () => void; onSaved: (name: string) => void }) {
   const [f, setF] = useState({
     name: vendor?.partner_name ?? '', ids: (vendor?.identifiers ?? []).join(', '),
     pct: vendor?.pass_pct == null ? '' : String(Number(vendor.pass_pct)),
@@ -284,14 +330,13 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
       } else {
         await saveVendor(null, { ...row, stream_id: client.id, pass_pct: pct });
       }
-      onSaved();
+      onSaved(f.name.trim());
     } catch (x) { setErr(x); } finally { setBusy(false); }
   }
 
   return (
     <Modal open title={`${vendor ? 'Edit vendor' : 'Add vendor'} · ${client.client_name}${client.sub_account ? ` · ${client.sub_account}` : ''}`} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        {err !== null && <ErrorBox error={err} />}
         <div><Label>VENDOR NAME</Label><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Affalliances" disabled={!!vendor} /></div>
         <div>
           <Label>UNIQUE IDS (comma or new line)</Label>
@@ -313,6 +358,7 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
           <div className="w-40"><Label>TAB</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} /></div>
         </div>
         <p className="-mt-1 text-[12.5px] text-muted">The script writes the vendor’s rows into this tab every day (same columns as the client sheet, commission replaced by the vendor’s). Leave empty if the vendor only gets email.</p>
+        {err !== null && <ErrorBox error={err} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button disabled={busy}>{busy ? 'Saving…' : 'Save vendor'}</Button>
