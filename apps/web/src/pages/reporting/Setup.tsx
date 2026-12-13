@@ -176,12 +176,14 @@ export default function Setup() {
 
 // ---------------------------------------------------------------------------
 
-function Field({ label, hint, required, missing, children }: { label: string; hint?: string; required?: boolean; missing?: boolean; children: ReactNode }) {
+const SHEET_URL = /^https:\/\/docs\.google\.com\/spreadsheets\/d\//;
+
+function Field({ label, hint, required, missing, missingText, children }: { label: string; hint?: string; required?: boolean; missing?: boolean; missingText?: string; children: ReactNode }) {
   return (
     <div>
       <Label>{label}{required && <span className="text-bad"> *</span>}</Label>
       <div className={clsx(missing && '[&_input]:!border-bad [&_input]:!bg-bad/5')}>{children}</div>
-      {missing ? <p className="mt-1 text-[12px] font-medium text-bad">Fill this in</p>
+      {missing ? <p className="mt-1 text-[12px] font-medium text-bad">{missingText ?? 'Fill this in'}</p>
         : hint ? <p className="mt-1 text-[12px] text-muted">{hint}</p> : null}
     </div>
   );
@@ -209,7 +211,8 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
   }
 
   const need = {
-    client: !f.client.trim(), url: !f.url.trim(), tab: !f.tab.trim(),
+    client: !f.client.trim(), url: !SHEET_URL.test(f.url.trim()), tab: !f.tab.trim(),
+    filter: !!cols.filter_col?.trim() !== !!cols.filter_val?.trim(),
     date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: !cols.commission.trim(),
     share: !(Number(f.share) > 0 && Number(f.share) <= 100),
   };
@@ -225,7 +228,9 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
     try {
       await saveClient(client?.id ?? null, {
         client_name: f.client.trim(), sub_account: f.account.trim(), source_url: f.url.trim(), source_tab: f.tab.trim(),
-        client_share_pct: Number(f.share), column_map: cols, ...(client ? {} : { live: true }),
+        client_share_pct: Number(f.share),
+        column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
+        ...(client ? {} : { live: true }),
       });
       onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
     } catch (x) { setErr(x); } finally { setBusy(false); }
@@ -251,7 +256,7 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
 
         <div className={step}>
           <div className={stepTitle}>2. Client sheet</div>
-          <Field label="Sheet link" required missing={miss('url')} hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
+          <Field label="Sheet link" required missing={miss('url')} missingText="Paste a docs.google.com/spreadsheets link" hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
             <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" />
           </Field>
           <Field label="Tab name" required missing={miss('tab')} hint="The tab name at the bottom of the sheet, exactly as written. e.g. Sales">
@@ -279,8 +284,8 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
           <div>
             <div className="text-[12.5px] font-semibold text-ink2">Only some rows? (optional)</div>
             <div className="mt-1 grid grid-cols-2 gap-3">
-              <Field label="Column"><Input {...c('filter_col')} /></Field>
-              <Field label="Must equal"><Input {...c('filter_val')} /></Field>
+              <Field label="Column" missing={miss('filter')} missingText="Fill both, or leave both empty"><Input {...c('filter_col')} /></Field>
+              <Field label="Must equal" missing={miss('filter')} missingText="Fill both, or leave both empty"><Input {...c('filter_val')} /></Field>
             </div>
             <p className="mt-1 text-[12px] text-muted">For Hypd Meesho: column “tag” must equal “affiliate”. Leave both empty to take every row.</p>
           </div>
@@ -288,7 +293,7 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
 
         {tried && missing > 0 && (
           <div className="rounded-lg border border-bad/30 bg-bad/5 px-3 py-2 text-[13px] font-medium text-bad">
-            {missing} required {missing === 1 ? 'box is' : 'boxes are'} empty (marked in red above). Nothing saved yet.
+            {missing} {missing === 1 ? 'box needs' : 'boxes need'} fixing (marked in red above). Nothing saved yet.
           </div>
         )}
         {err !== null && <ErrorBox error={err} />}
@@ -319,7 +324,10 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
     e.preventDefault();
     setErr(null);
     const ids = f.ids.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+    if (!f.name.trim()) { setErr(new Error('Please fill the vendor name.')); return; }
     if (ids.length === 0) { setErr(new Error('Add at least one unique ID (username, click ID, tracking ID…).')); return; }
+    if (pct != null && !(pct >= 0 && pct <= 100)) { setErr(new Error('Vendor % must be between 0 and 100.')); return; }
+    if (f.url.trim() && !SHEET_URL.test(f.url.trim())) { setErr(new Error('Vendor sheet link must be a docs.google.com/spreadsheets link, or leave it empty.')); return; }
     setBusy(true);
     try {
       const row = { partner_name: f.name.trim(), identifiers: ids, dest_sheet_url: f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
