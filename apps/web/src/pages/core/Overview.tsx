@@ -41,7 +41,11 @@ export default function Overview() {
   const approvals = (wfRuns.data ?? []).flatMap((r) => r.workflow_run_steps.filter((st) => st.status === 'waiting_approval'));
   const stuck = (tasks.data ?? []).filter((t) => t.status === 'blocked');
   const confirmedMonth = (drr.data ?? []).reduce((a, r) => a + r.confirmed_till_date, 0);
-  const targetMonth = (drr.data ?? []).reduce((a, r) => a + r.monthly_target, 0);
+  const withTarget = (drr.data ?? []).filter((r) => r.monthly_target > 0);
+  const targetMonth = withTarget.reduce((a, r) => a + r.monthly_target, 0);
+  const confirmedTargeted = withTarget.reduce((a, r) => a + r.confirmed_till_date, 0);
+  const expectedToday = withTarget.reduce((a, r) => a + r.daily_target * r.working_days_passed, 0);
+  const pace = expectedToday > 0 ? confirmedTargeted / expectedToday : 0;
   const attention = [
     { show: behind.length > 0, tone: 'bad', icon: AlertTriangle, text: `${behind.length} deal${behind.length > 1 ? 's are' : ' is'} behind target`, sub: behind.slice(0, 3).map((r) => `${r.brand_name} × ${r.partner_name}`).join(', '), to: '/pulse', cta: 'See deals' },
     { show: (waiting.data ?? []).length > 0 && isLeadOrAdmin, tone: 'warn', icon: IndianRupee, text: `${(waiting.data ?? []).length} money entr${(waiting.data ?? []).length > 1 ? 'ies need' : 'y needs'} checking`, sub: 'Confirm or reject them with the proof', to: '/pulse/entries', cta: 'Check now' },
@@ -100,7 +104,7 @@ export default function Overview() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <Stat label="Money confirmed this month" value={inr(confirmedMonth)} sub={targetMonth ? `${pct(confirmedMonth / targetMonth)} of ${inr(targetMonth)} target` : 'no targets set'} tone={targetMonth && confirmedMonth / targetMonth >= 0.8 ? 'ok' : 'warn'} />
+        <Stat label="Money confirmed this month" value={inr(confirmedMonth)} sub={targetMonth ? `${pct(confirmedTargeted / targetMonth)} of ${inr(targetMonth)} target · ${pct(pace)} of today's pace` : 'no targets set'} tone={targetMonth && pace >= 0.8 ? 'ok' : 'warn'} />
         <Stat label="Deals running" value={String(live.length)} sub={`Core ${byTrack('core')} · Games ${byTrack('games')} · Media ${byTrack('media')}`} />
         <Stat label="Team" value={`${people} people`} sub={`+ ${agentCount} AI agents`} />
         <Stat label="Open tasks" value={String(tasks.data?.length ?? 0)} sub={stuck.length ? `${stuck.length} stuck` : 'none stuck'} tone={stuck.length ? 'bad' : 'ok'} />

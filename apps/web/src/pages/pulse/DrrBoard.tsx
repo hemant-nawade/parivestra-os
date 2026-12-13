@@ -18,9 +18,14 @@ export default function DrrBoard() {
     (track === 'all' || r.track === track) && (colour === 'all' || r.colour === colour)
   ), [board.data, track, colour]);
   const all = board.data ?? [];
-  const target = all.reduce((sum, r) => sum + r.monthly_target, 0);
-  const confirmed = all.reduce((sum, r) => sum + r.confirmed_till_date, 0);
-  const overall = target > 0 ? confirmed / target : 0;
+  // Same meaning as each deal's badge: money so far vs the pace expected for the days passed (only deals with a target)
+  const withTarget = all.filter((r) => r.monthly_target > 0);
+  const target = withTarget.reduce((sum, r) => sum + r.monthly_target, 0);
+  const confirmed = withTarget.reduce((sum, r) => sum + r.confirmed_till_date, 0);
+  const expected = withTarget.reduce((sum, r) => sum + r.daily_target * r.working_days_passed, 0);
+  const overall = expected > 0 ? confirmed / expected : 0;
+  const monthDone = target > 0 ? confirmed / target : 0;
+  const noTargetMoney = all.filter((r) => r.monthly_target <= 0).reduce((sum, r) => sum + r.confirmed_till_date, 0);
   const redCount = all.filter((r) => r.colour === 'red').length;
 
   return (
@@ -31,11 +36,11 @@ export default function DrrBoard() {
       {board.error !== null && <ErrorBox error={board.error} />}
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         <Stat label="Target this month" value={inr(target)} />
-        <Stat label="Confirmed so far" value={inr(confirmed)} sub={`across ${all.length} running deals`} />
-        <Stat label="Target reached" value={pct(overall)} tone={overall >= 1 ? 'ok' : overall >= 0.8 ? 'warn' : 'bad'} />
+        <Stat label="Confirmed so far" value={inr(confirmed)} sub={noTargetMoney > 0 ? `+ ${inr(noTargetMoney)} from deals with no target` : `across ${withTarget.length} deals with a target`} />
+        <Stat label="On pace for today" value={pct(overall)} sub={`${pct(monthDone)} of the full month done`} tone={overall >= 1 ? 'ok' : overall >= 0.8 ? 'warn' : 'bad'} />
         <Stat label="Deals behind" value={String(redCount)} tone={redCount ? 'bad' : 'ok'} />
       </div>
-      <Card title="All running deals" right={<div className="flex gap-2">
+      <Card title="All deals this month" right={<div className="flex gap-2">
         <Select value={track} onChange={(e) => setTrack(e.target.value as typeof track)} className="!w-28 !py-1">
           <option value="all">All types</option><option value="core">Core</option><option value="games">Games</option><option value="media">Media</option>
         </Select>
@@ -51,11 +56,11 @@ export default function DrrBoard() {
               </tr></thead>
               <tbody className="text-[13px] text-ink2">
                 {rows.map((r) => <tr key={r.deal_id} className="border-b border-line/60 last:border-0">
-                  <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[11px] text-muted">{r.track}</div></td>
+                  <td className="py-2.5 pr-3"><div className="font-semibold text-navy">{r.brand_name} × {r.partner_name}</div><div className="mt-0.5 text-[11px] text-muted">{r.track}{r.deal_status !== 'live' && <span className="ml-1.5 rounded bg-warn/10 px-1.5 py-px font-semibold text-warn">{r.deal_status}</span>}</div></td>
                   <td className="py-2.5 pr-3">{r.owner_name}</td>
                   <td className="py-2.5 pr-3"><Badge tone={COLOUR_TONE[r.colour]}>{COLOUR_WORD[r.colour]}{r.colour !== 'none' && ` · ${pct(r.pct_achieved)}`}</Badge></td>
                   <td className="py-2.5 pr-3 tabular-nums">{inr(r.monthly_target)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.daily_target)}</td><td className="py-2.5 pr-3 tabular-nums font-semibold">{inr(r.drr)}</td>
-                  <td className="py-2.5 pr-3 tabular-nums">{inr(r.gap)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.required_drr)}</td><td className="py-2.5 tabular-nums">{inr(r.projection)}</td>
+                  <td className="py-2.5 pr-3 tabular-nums">{r.above_target > 0 ? <span className="font-semibold text-ok">Above by {inr(r.above_target)}</span> : inr(r.gap)}</td><td className="py-2.5 pr-3 tabular-nums">{inr(r.required_drr)}</td><td className="py-2.5 tabular-nums">{inr(r.projection)}</td>
                 </tr>)}
               </tbody>
             </table>

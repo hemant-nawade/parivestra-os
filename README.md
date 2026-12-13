@@ -33,6 +33,7 @@ supabase/
   migrations/0013_reporting_autorun.sql      One daily runner: client sheet → vendor sheets (Setup page, client share %)
   migrations/0014_everyone_admin_for_now.sql  Everyone full access for now (roles later)
   migrations/0015_reporting_brain_auto.sql   Reporting numbers go to the Second Brain after every daily run
+  migrations/0016_targets_money_fixes.sql    Deal health in India time, no negative gaps, paused deals kept, safe corrections
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -47,7 +48,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0015),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0016),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.

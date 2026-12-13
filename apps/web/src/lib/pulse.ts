@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { Track } from '@/lib/core';
+import { todayIST } from '@/lib/dates';
 
 export type DrrColour = 'green' | 'amber' | 'red' | 'none';
 export type RevenueStatus = 'reported' | 'confirmed' | 'rejected';
@@ -20,6 +21,8 @@ export interface DrrRow {
   gap: number;
   required_drr: number;
   projection: number;
+  above_target: number;
+  deal_status: string;
   brand_name: string;
   partner_name: string;
   owner_name: string;
@@ -74,7 +77,7 @@ async function currentActorId(): Promise<string> {
 export async function fetchDrrBoard(): Promise<DrrRow[]> {
   const [viewResult, dealsResult, partiesResult, actorsResult] = await Promise.all([
     supabase.from('v_deal_drr').select('*'),
-    supabase.from('deals').select('id, brand_id, partner_id, owner_actor_id, track').eq('status', 'live'),
+    supabase.from('deals').select('id, brand_id, partner_id, owner_actor_id, track'),
     supabase.from('parties').select('id, name'),
     supabase.from('actors').select('id, display_name'),
   ]);
@@ -98,6 +101,8 @@ export async function fetchDrrBoard(): Promise<DrrRow[]> {
       gap: Number(row.gap),
       required_drr: Number(row.required_drr),
       projection: Number(row.projection),
+      above_target: Number(row.above_target ?? 0),
+      deal_status: row.deal_status ?? 'live',
       brand_name: deal ? partyName.get(deal.brand_id) ?? 'Unknown brand' : 'Unknown brand',
       partner_name: deal ? partyName.get(deal.partner_id) ?? 'Unknown partner' : 'Unknown partner',
       owner_actor_id: deal?.owner_actor_id ?? null,
@@ -209,7 +214,7 @@ async function evaluateRedDeal(dealId: string): Promise<void> {
     deal_id: dealId,
     target_metric: 'daily_revenue',
     expected: row.daily_target,
-    due_on: new Date().toISOString().slice(0, 10),
+    due_on: todayIST(),
   });
   if (task.error) throw task.error;
   const event = await supabase.from('events').insert({
