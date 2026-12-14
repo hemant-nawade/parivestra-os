@@ -36,6 +36,7 @@ supabase/
   migrations/0016_targets_money_fixes.sql    Deal health in India time, no negative gaps, paused deals kept, safe corrections
   migrations/0017_targets_money_more.sql     One-step money entry, holidays, target history, daily behind-deal tasks, one DRR meaning
   migrations/0018_reporting_access.sql       Admin sees all, members see only their accounts; run time per account
+  migrations/0019_reporting_appsflyer.sql    AppsFlyer apps (Type 3) run by the same runner, like the Business Snapshot script
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -50,7 +51,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0018),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0019),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.

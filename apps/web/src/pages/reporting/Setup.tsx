@@ -46,7 +46,7 @@ export default function Setup() {
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
 
   // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
-  const list = (clients.data ?? []).filter((c) => c.source_tab || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
+  const list = (clients.data ?? []).filter((c) => c.source_tab || c.af_app_id || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
     .sort((a, b) => Number(b.live) - Number(a.live));
   const rest = (clients.data ?? []).filter((c) => !list.includes(c));
 
@@ -99,11 +99,13 @@ export default function Setup() {
                   <Switch on={c.live} disabled={!isLeadOrAdmin} onChange={() => act(() => saveClient(c.id, { live: !c.live }))} />
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
-                  {c.source_url
+                  {c.af_app_id
+                    ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b> · paid event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ')}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event</span>
+                    : c.source_url
                     ? <a href={c.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent">{shortUrl(c.source_url)} <ExternalLink size={12} /></a>
                     : <span className="text-warn">No client sheet link</span>}
-                  {c.source_tab && <span>Tab: <b>{c.source_tab}</b></span>}
-                  <span>Client gives us <b>{Number(c.client_share_pct)}%</b></span>
+                  {c.source_tab && !c.af_app_id && <span>Tab: <b>{c.source_tab}</b></span>}
+                  {!c.af_app_id && <span>Client gives us <b>{Number(c.client_share_pct)}%</b></span>}
                   <span>Runs daily at <b>{hourLabel(c.run_hour ?? 9)}</b></span>
                   {isAdmin && <span>Who can see: <b>{(members.data ?? []).filter((m) => m.stream_id === c.id).map((m) => m.display_name).join(', ') || 'admins only'}</b></span>}
                   <Status status={c.last_run_status} at={c.last_run_at} error={c.last_run_error} />
@@ -159,12 +161,12 @@ export default function Setup() {
       })}
 
       {rest.length > 0 && (
-        <Card title="Accounts not linked yet: click one to link its client sheet">
+        <Card title="Accounts not set up yet: click one to set it up">
           <div className="flex flex-wrap gap-2">
             {rest.map((c) => (
               <button key={c.id} disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}
                 className="rounded-lg border border-line px-3 py-1.5 text-[13.5px] font-medium hover:bg-canvas disabled:opacity-60">
-                {c.client_name}{c.sub_account ? ` · ${c.sub_account}` : ''} <span className="text-accent">+ link sheet</span>
+                {c.client_name}{c.sub_account ? ` · ${c.sub_account}` : ''} <span className="text-accent">+ set up</span>
               </button>
             ))}
           </div>
@@ -201,6 +203,13 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   isAdmin: boolean; people: { id: string; display_name: string }[]; access: string[];
 }) {
   const [runHour, setRunHour] = useState(client?.run_hour ?? 9);
+  const [source, setSource] = useState<'sheet' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : 'sheet');
+  const [af, setAf] = useState({
+    app: client?.af_app_id ?? '', events: (client?.af_events ?? []).join(', '), campaigns: client?.af_campaigns || 'ALL',
+    reattr: client?.af_reattr ?? false, countBy: client?.af_count_by ?? 'event_counter',
+    rate: client?.af_rate == null ? '' : String(Number(client.af_rate)), sales: client?.af_sales_rate == null ? '' : String(Number(client.af_sales_rate)),
+  });
+  const isAf = source === 'af';
   const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
@@ -222,11 +231,14 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     setF((x) => ({ ...x, tab: p.tab || x.tab, share: String(p.share) }));
   }
 
-  const need = {
+  const need = isAf ? {
+    client: !f.client.trim(), app: !af.app.trim(), events: !af.events.trim(), rate: !(Number(af.rate) > 0),
+    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, share: false,
+  } : {
     client: !f.client.trim(), url: !SHEET_URL.test(f.url.trim()), tab: !f.tab.trim(),
     filter: !!cols.filter_col?.trim() !== !!cols.filter_val?.trim(),
     date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: !cols.commission.trim(),
-    share: !(Number(f.share) > 0 && Number(f.share) <= 100),
+    share: !(Number(f.share) > 0 && Number(f.share) <= 100), app: false, events: false, rate: false,
   };
   const missing = Object.values(need).filter(Boolean).length;
   const miss = (k: keyof typeof need) => tried && need[k];
@@ -238,11 +250,15 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     if (missing > 0) return;
     setBusy(true);
     try {
-      const savedRow = await saveClient(client?.id ?? null, {
-        client_name: f.client.trim(), sub_account: f.account.trim(), source_url: f.url.trim(), source_tab: f.tab.trim(),
-        client_share_pct: Number(f.share), run_hour: runHour,
+      const common = { client_name: f.client.trim(), sub_account: f.account.trim(), run_hour: runHour, ...(client ? {} : { live: true }) };
+      const savedRow = await saveClient(client?.id ?? null, isAf ? {
+        ...common, pipeline_type: 3, client_share_pct: 100,
+        af_app_id: af.app.trim(), af_events: af.events.split(',').map((x) => x.trim()).filter(Boolean),
+        af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr, af_count_by: af.countBy,
+        af_rate: Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
+      } : {
+        ...common, source_url: f.url.trim(), source_tab: f.tab.trim(), client_share_pct: Number(f.share),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
-        ...(client ? {} : { live: true }),
       });
       if (isAdmin) await setStreamMembers(savedRow.id, who);
       onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
@@ -262,11 +278,46 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
             <Field label="Client" required missing={miss('client')}><Input value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} placeholder="e.g. LehLah" disabled={!!client} /></Field>
             <Field label="Account" hint="Optional"><Input value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} placeholder="e.g. Nykaa" disabled={!!client} /></Field>
           </div>
-          <Field label="Client gives us (%)" required missing={miss('share')} hint="Our share of the commission in this sheet. Hypd = 70.">
+          {!isAf && <Field label="Client gives us (%)" required missing={miss('share')} hint="Our share of the commission in this sheet. Hypd = 70.">
             <Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} />
-          </Field>
+          </Field>}
         </div>
 
+        <div className="flex gap-2">
+          {(['sheet', 'af'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => setSource(k)}
+              className={clsx('flex-1 rounded-lg border px-3 py-2 text-[13.5px] font-semibold', source === k ? 'border-accent bg-accent/10 text-accent' : 'border-line text-ink2')}>
+              {k === 'sheet' ? 'Data comes from a Google Sheet' : 'Data comes from AppsFlyer'}
+            </button>
+          ))}
+        </div>
+
+        {isAf && (
+          <div className={step}>
+            <div className={stepTitle}>2. AppsFlyer app</div>
+            <Field label="App ID" required missing={miss('app')} hint="As in AppsFlyer, e.g. com.snapdeal.main (iOS apps start with id…)">
+              <Input value={af.app} onChange={(e) => setAf({ ...af, app: e.target.value })} />
+            </Field>
+            <Field label="Paid event(s)" required missing={miss('events')} hint="Exact event name(s) from AppsFlyer, comma between. “Installs” for installs.">
+              <Input value={af.events} onChange={(e) => setAf({ ...af, events: e.target.value })} placeholder="af_FTU" />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Campaigns" hint="ALL, or campaign names with commas"><Input value={af.campaigns} onChange={(e) => setAf({ ...af, campaigns: e.target.value })} /></Field>
+              <Field label="Count">
+                <Select value={af.countBy} onChange={(e) => setAf({ ...af, countBy: e.target.value as 'event_counter' | 'unique_users' })}>
+                  <option value="event_counter">Every event (event counter)</option>
+                  <option value="unique_users">Unique users</option>
+                </Select>
+              </Field>
+              <Field label="Commission per event (₹)" required missing={miss('rate')} hint="What we earn per paid event"><Input type="number" step="0.01" value={af.rate} onChange={(e) => setAf({ ...af, rate: e.target.value })} /></Field>
+              <Field label="Billing per event (₹)" hint="Optional, shown as sales"><Input type="number" step="0.01" value={af.sales} onChange={(e) => setAf({ ...af, sales: e.target.value })} /></Field>
+            </div>
+            <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={af.reattr} onChange={(e) => setAf({ ...af, reattr: e.target.checked })} /> Also count retargeting</label>
+            <p className="text-[12px] text-muted">Vendors are added below the account, with their media sources (PIDs) as unique IDs. AppsFlyer is called at most 3 times a day per app.</p>
+          </div>
+        )}
+
+        {!isAf && <>
         <div className={step}>
           <div className={stepTitle}>2. Client sheet</div>
           <Field label="Sheet link" required missing={miss('url')} missingText="Paste a docs.google.com/spreadsheets link" hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
@@ -304,8 +355,10 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           </div>
         </div>
 
+        </>}
+
         <div className={step}>
-          <div className={stepTitle}>4. When and who</div>
+          <div className={stepTitle}>{isAf ? '3' : '4'}. When and who</div>
           <Field label="Run daily at (India time)" hint="Pick an hour after the client usually updates the sheet.">
             <Select value={runHour} onChange={(e) => setRunHour(Number(e.target.value))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
@@ -385,7 +438,7 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
       <form onSubmit={submit} className="flex flex-col gap-3">
         <div><Label>VENDOR NAME</Label><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Affalliances" disabled={!!vendor} /></div>
         <div>
-          <Label>UNIQUE IDS (comma or new line)</Label>
+          <Label>{client.af_app_id ? 'MEDIA SOURCES / PIDS (comma or new line)' : 'UNIQUE IDS (comma or new line)'}</Label>
           <textarea value={f.ids} onChange={(e) => setF({ ...f, ids: e.target.value })} rows={3}
             className="w-full rounded-lg border border-fieldline bg-surface px-3 py-2 font-mono text-[13px] outline-none focus:border-accent"
             placeholder="reet_home, ayush80, sayan07" />
@@ -395,8 +448,9 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
           <Label>VENDOR GETS (% OF OUR SHARE)</Label>
           <Input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} placeholder="50" />
           <p className="mt-1 text-[12.5px] text-ink2">
+            {client.af_app_id ? <>Example: 1 paid event → we earn ₹{Number(client.af_rate ?? 0)}{pct != null && <> → vendor gets <b>₹{(Number(client.af_rate ?? 0) * pct / 100).toFixed(2)}</b></>}</> : <>
             Example: ₹100 commission in the client sheet → we get ₹{ours.toFixed(0)} ({share}%)
-            {theirs != null && <> → vendor gets <b>₹{theirs.toFixed(2)}</b>, we keep ₹{(ours - theirs).toFixed(2)}</>}
+            {theirs != null && <> → vendor gets <b>₹{theirs.toFixed(2)}</b>, we keep ₹{(ours - theirs).toFixed(2)}</>}</>}
           </p>
         </div>
         <div className="grid grid-cols-[1fr_auto] gap-3">

@@ -25,11 +25,21 @@
  * Each run rewrites the last DAYS_BACK days in that tab, so late corrections from the client flow through.
  * Big client sheets: only the needed dates are read (date column first, from the bottom), CHUNK rows at a time.
  * Dates go to the vendor sheet as text exactly as the client shows them, so time zones never shift a date.
+ *
+ * AppsFlyer accounts (Type 3, an app ID instead of a client sheet) work like the Business Snapshot script:
+ * one aggregated "partners by date" report per app per day (plus one for retargeting if switched on),
+ * count each vendor PID's paid events, × ₹ rate per event, and REPLACE those days in Parivestra OS
+ * (AppsFlyer keeps correcting recent days). Script property needed: APPSFLYER_TOKEN.
  */
 
 var DAYS_BACK = 2;        // how many past days to (re)send each run (Hypd adds ~2 lakh rows a day, keep this small)
 var CHUNK = 20000;        // rows read per step, so big sheets never load at once
 var MAX_MINUTES = 5;      // Apps Script stops at 6 min; we stop cleanly before that and show ❌ with the reason
+
+// AppsFlyer (Type 3 accounts). The API token lives ONLY in Script properties as APPSFLYER_TOKEN.
+// AppsFlyer bans IPs that send too many requests, so each app is called at most AF_MAX_CALLS_PER_DAY times a day.
+var AF_URL = 'https://hq1.appsflyer.com/api/agg-data/export/app/';
+var AF_MAX_CALLS_PER_DAY = 3;
 
 function runNow() { runAll_({ all: true }); }   // every account now, whatever its run time
 
@@ -63,6 +73,8 @@ function runAll_(forceWindow) {
   if (!cfg.url || !cfg.anon || !cfg.key) throw new Error('Set SUPABASE_URL, SUPABASE_ANON and RUNNER_KEY in Script properties.');
 
   var clients = rpc_(cfg, 'report_runner_config', { p_key: cfg.key });
+  var todayKey = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  p.getKeys().forEach(function (k) { if (k.indexOf('AFCALLS|') === 0 && k.slice(-10) !== todayKey) p.deleteProperty(k); });
   var window = (forceWindow && forceWindow.from) ? forceWindow : lastDays_(DAYS_BACK);
   var runEverything = !!(forceWindow && (forceWindow.all || forceWindow.from));
   var hourNow = Number(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'H'));
@@ -75,7 +87,12 @@ function runAll_(forceWindow) {
     var label = c.client + (c.account ? ' · ' + c.account : '');
     var src;
     try {
-      src = readClient_(c, window);
+      if (c.af) {
+        src = readAppsFlyer_(c, window);
+        rpc_(cfg, 'report_replace_window', { p_key: cfg.key, p_stream: c.id, p_from: window.from, p_to: window.to });
+      } else {
+        src = readClient_(c, window);
+      }
       // to Parivestra OS (dashboard etc.) in batches
       for (var i = 0; i < src.ingest.length; i += 2000) {
         rpc_(cfg, 'report_ingest', {
@@ -104,6 +121,94 @@ function runAll_(forceWindow) {
       }
     });
   });
+}
+
+/** AppsFlyer: one aggregated report per app (and one more for retargeting), only our vendors' PIDs kept. */
+function readAppsFlyer_(c, window) {
+  var token = PropertiesService.getScriptProperties().getProperty('APPSFLYER_TOKEN');
+  if (!token) throw new Error('Add APPSFLYER_TOKEN in Script properties (the key from the Business Snapshot script).');
+  var af = c.af;
+  if (!af.events || !af.events.length) throw new Error('No paid event set for this app on the Setup page.');
+  if (af.rate === null || af.rate === undefined) throw new Error('Commission per event (₹) is not set on the Setup page.');
+
+  var ours = {};
+  (c.vendors || []).forEach(function (v) { (v.ids || []).forEach(function (x) { ours[cleanId_(x)] = true; }); });
+  if (!Object.keys(ours).length) throw new Error('No vendor PIDs on this app yet. Add vendors with their media sources.');
+  var camps = String(af.campaigns || '').trim();
+  var campOk = {};
+  var allCamps = !camps || camps.toUpperCase() === 'ALL';
+  if (!allCamps) camps.split(',').forEach(function (x) { campOk[x.trim().toLowerCase()] = true; });
+
+  var totals = {};   // date|pid -> events
+  [false].concat(af.reattr ? [true] : []).forEach(function (reattr) {
+    var csv = afFetch_(af.app_id, token, window, reattr);
+    if (!csv.length) return;
+    var head = csv[0].map(function (h) { return String(h).replace(/^\uFEFF/, '').trim().toLowerCase(); });
+    var iDate = head.indexOf('date');
+    var iPid = findIdx_(head, ['media source (pid)', 'media source', 'media_source', 'pid']);
+    var iCamp = findIdx_(head, ['campaign (c)', 'campaign', 'campaign name']);
+    if (iDate < 0 || iPid < 0) throw new Error('AppsFlyer report has no Date / Media Source column');
+    var iEvents = af.events.map(function (e) {
+      var name = String(e).trim().toLowerCase();
+      if (name === 'installs' || name === 'install') return head.indexOf('installs');
+      var want = name + ' (' + (af.count_by === 'unique_users' ? 'unique users' : 'event counter') + ')';
+      return head.indexOf(want);
+    });
+    var missing = af.events.filter(function (e, k) { return iEvents[k] < 0; });
+    if (missing.length === af.events.length) {
+      throw new Error('None of the paid events are in the AppsFlyer report: ' + af.events.join(', '));
+    }
+    for (var r = 1; r < csv.length; r++) {
+      var row = csv[r];
+      var pid = cleanId_(row[iPid]);
+      if (!ours[pid]) continue;                                  // organic, client's own ads, other agencies
+      if (!allCamps && iCamp >= 0 && !campOk[String(row[iCamp]).trim().toLowerCase()]) continue;
+      var d = isoDate_(String(row[iDate]).slice(0, 10));
+      if (!d || d < window.from || d > window.to) continue;
+      var n = 0;
+      iEvents.forEach(function (i) { if (i >= 0) n += num_(row[i]); });
+      if (!n) continue;
+      totals[d + '|' + pid] = (totals[d + '|' + pid] || 0) + n;
+    }
+  });
+
+  var header = ['Date', 'Media Source (PID)', 'Paid events', 'Billing (Rs)', 'Commission (Rs)'];
+  var rows = [], ingest = [];
+  Object.keys(totals).sort().forEach(function (k) {
+    var parts = k.split('|'), n = Math.round(totals[k] * 100) / 100;
+    var comm = Math.round(n * Number(af.rate) * 100) / 100;
+    var sales = Math.round(n * Number(af.sales_rate || 0) * 100) / 100;
+    rows.push({ raw: [parts[0], parts[1], n, sales, comm], date: parts[0], id: parts[1] });
+    ingest.push({ date: parts[0], identifier: parts[1], orders: String(n), sales: String(sales), commission: String(comm) });
+  });
+  return { header: header, rows: rows, ingest: ingest, idx: { date: 0, comm: 4 }, dupes: 0 };
+}
+
+/** One AppsFlyer call, with a hard daily cap per app so we never look like a bot. */
+function afFetch_(appId, token, window, reattr) {
+  var props = PropertiesService.getScriptProperties();
+  var today = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  var capKey = 'AFCALLS|' + appId + '|' + today;
+  var used = Number(props.getProperty(capKey) || 0);
+  if (used >= AF_MAX_CALLS_PER_DAY) {
+    throw new Error('Safety stop: ' + appId + ' already called ' + used + ' times today. Try again tomorrow.');
+  }
+  props.setProperty(capKey, String(used + 1));
+  var url = AF_URL + encodeURIComponent(appId) + '/partners_by_date_report/v5' +
+    '?from=' + window.from + '&to=' + window.to + '&timezone=Asia%2FKolkata' + (reattr ? '&reattr=true' : '');
+  var res = UrlFetchApp.fetch(url, { method: 'get', headers: { Authorization: 'Bearer ' + token, accept: 'text/csv' }, muteHttpExceptions: true });
+  var code = res.getResponseCode();
+  if (code === 401 || code === 403) throw new Error('AppsFlyer refused the token for ' + appId + ' (' + code + ').');
+  if (code === 404) throw new Error('AppsFlyer app ' + appId + ' not found (404).');
+  if (code === 429) throw new Error('AppsFlyer says too many requests (429). Stopped; do not run again today.');
+  if (code >= 300) throw new Error('AppsFlyer said ' + code + ': ' + res.getContentText().slice(0, 200));
+  var text = res.getContentText();
+  return text ? Utilities.parseCsv(text) : [];
+}
+
+function findIdx_(head, names) {
+  for (var i = 0; i < names.length; i++) { var k = head.indexOf(names[i]); if (k >= 0) return k; }
+  return -1;
 }
 
 /** Reads the client tab; returns header, matching raw rows (+ their ISO date and clean ID), and rows to ingest. */

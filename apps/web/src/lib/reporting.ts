@@ -316,7 +316,9 @@ export const pick = (c: MatrixCell | PidRow, p: Period, f: 'gross' | 'passed' | 
 // ---------------------------------------------------------------------------
 export interface SetupClient {
   id: string; client_name: string; sub_account: string; source_url: string; source_tab: string;
-  client_share_pct: number; live: boolean; run_hour: number; column_map: Partial<ColumnMap>;
+  client_share_pct: number; live: boolean; run_hour: number; pipeline_type: number;
+  af_app_id: string; af_events: string[]; af_campaigns: string; af_reattr: boolean;
+  af_count_by: 'event_counter' | 'unique_users'; af_rate: number | null; af_sales_rate: number | null; column_map: Partial<ColumnMap>;
   last_run_at: string | null; last_run_status: string; last_run_error: string;
 }
 export interface SetupVendor {
@@ -327,7 +329,7 @@ export interface SetupVendor {
 
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
-    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, column_map, last_run_at, last_run_status, last_run_error')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>
