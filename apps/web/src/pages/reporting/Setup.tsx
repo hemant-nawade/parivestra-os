@@ -7,8 +7,9 @@ import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
+import { fetchActors } from '@/lib/core';
 import {
-  changeCommission, fetchSetupClients, fetchSetupVendors, runnerKey, saveClient, saveVendor, SHEET_PRESETS,
+  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, runnerKey, saveClient, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Snapshot';
@@ -29,7 +30,10 @@ function Status({ status, at, error, rows }: { status: string; at: string | null
 const shortUrl = (u: string) => (u.includes('docs.google.com') ? 'Google Sheet' : u.replace(/^https?:\/\//, '').slice(0, 28));
 
 export default function Setup() {
-  const { isLeadOrAdmin, isAdmin } = useAuth();
+  const { profile, isAdmin } = useAuth();
+  const isLeadOrAdmin = !!profile; // members only see the accounts an admin gave them, and can update those
+  const members = useQuery(fetchStreamMembers);
+  const people = useQuery(fetchActors);
   const clients = useQuery(fetchSetupClients);
   const vendors = useQuery(fetchSetupVendors);
   const [editClient, setEditClient] = useState<SetupClient | 'new' | null>(null);
@@ -38,7 +42,7 @@ export default function Setup() {
   const [err, setErr] = useState<unknown>(null);
   const [saved, setSaved] = useState('');
 
-  const refresh = () => { clients.refetch(); vendors.refetch(); };
+  const refresh = () => { clients.refetch(); vendors.refetch(); members.refetch(); };
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
 
   // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
@@ -69,18 +73,19 @@ export default function Setup() {
           <span className="rounded-lg bg-surface px-2.5 py-1 shadow-sm">Vendor sheet</span>
         </div>
         <p className="mt-2 text-[13.5px] text-ink2">
-          Runs <b>by itself every day at 9am</b>. Nothing to download or upload. Add a client once, add its vendors,
+          Runs <b>by itself every day</b>, each account at its own time. Nothing to download or upload. Add a client once, add its vendors,
           and the data flows. The dashboard, Master view and the Brain fill up from the same run.
           New here? Read the <Link to="/reporting/guide" className="font-semibold text-accent">Guide (Type 1–4)</Link>.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button disabled={!isLeadOrAdmin} onClick={() => setEditClient('new')}><Plus size={16} /> Add client sheet</Button>
+          {isAdmin && <Button onClick={() => setEditClient('new')}><Plus size={16} /> Add client sheet</Button>}
           {isAdmin && <Button variant="ghost" onClick={() => setShowKey(true)}><KeyRound size={15} /> Runner key</Button>}
         </div>
       </section>
 
       {clients.loading ? <Empty>Loading…</Empty> : list.length === 0 && (
-        <Empty>No client sheet linked yet. Click “Add client sheet”, or edit one of the accounts below.</Empty>
+        <Empty>{isAdmin ? 'No client sheet linked yet. Click “Add client sheet”, or edit one of the accounts below.'
+          : (clients.data ?? []).length === 0 ? 'No account is given to you yet. Ask an admin to add you to your accounts.' : 'Your accounts have no client sheet linked yet.'}</Empty>
       )}
 
       {list.map((c) => {
@@ -99,6 +104,8 @@ export default function Setup() {
                     : <span className="text-warn">No client sheet link</span>}
                   {c.source_tab && <span>Tab: <b>{c.source_tab}</b></span>}
                   <span>Client gives us <b>{Number(c.client_share_pct)}%</b></span>
+                  <span>Runs daily at <b>{hourLabel(c.run_hour ?? 9)}</b></span>
+                  {isAdmin && <span>Who can see: <b>{(members.data ?? []).filter((m) => m.stream_id === c.id).map((m) => m.display_name).join(', ') || 'admins only'}</b></span>}
                   <Status status={c.last_run_status} at={c.last_run_at} error={c.last_run_error} />
                 </div>
               </div>
@@ -167,7 +174,7 @@ export default function Setup() {
         </Card>
       )}
 
-      {editClient && <ClientModal client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={(n) => { setEditClient(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+      {editClient && <ClientModal isAdmin={isAdmin} people={(people.data ?? []).filter((a) => a.kind === 'person')} access={(members.data ?? []).filter((m) => editClient !== 'new' && m.stream_id === editClient.id).map((m) => m.actor_id)} client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={(n) => { setEditClient(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={(n) => { setEditVendor(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       {showKey && <KeyModal onClose={() => setShowKey(false)} />}
     </div>
@@ -189,7 +196,12 @@ function Field({ label, hint, required, missing, missingText, children }: { labe
   );
 }
 
-function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null; onClose: () => void; onSaved: (name: string) => void }) {
+function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
+  client: SetupClient | null; onClose: () => void; onSaved: (name: string) => void;
+  isAdmin: boolean; people: { id: string; display_name: string }[]; access: string[];
+}) {
+  const [runHour, setRunHour] = useState(client?.run_hour ?? 9);
+  const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
     client: client?.client_name ?? '', account: client?.sub_account ?? '', url: client?.source_url ?? '',
@@ -226,12 +238,13 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
     if (missing > 0) return;
     setBusy(true);
     try {
-      await saveClient(client?.id ?? null, {
+      const savedRow = await saveClient(client?.id ?? null, {
         client_name: f.client.trim(), sub_account: f.account.trim(), source_url: f.url.trim(), source_tab: f.tab.trim(),
-        client_share_pct: Number(f.share),
+        client_share_pct: Number(f.share), run_hour: runHour,
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
         ...(client ? {} : { live: true }),
       });
+      if (isAdmin) await setStreamMembers(savedRow.id, who);
       onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
     } catch (x) { setErr(x); } finally { setBusy(false); }
   }
@@ -289,6 +302,31 @@ function ClientModal({ client, onClose, onSaved }: { client: SetupClient | null;
             </div>
             <p className="mt-1 text-[12px] text-muted">For Hypd Meesho: column “tag” must equal “affiliate”. Leave both empty to take every row.</p>
           </div>
+        </div>
+
+        <div className={step}>
+          <div className={stepTitle}>4. When and who</div>
+          <Field label="Run daily at (India time)" hint="Pick an hour after the client usually updates the sheet.">
+            <Select value={runHour} onChange={(e) => setRunHour(Number(e.target.value))}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+            </Select>
+          </Field>
+          {isAdmin && (
+            <div>
+              <Label>Who can see and update this account</Label>
+              <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-lg border border-line p-2">
+                {people.length === 0 && <span className="text-[12.5px] text-muted">No team members yet.</span>}
+                {people.map((p) => (
+                  <label key={p.id} className={clsx('cursor-pointer rounded-lg border px-2.5 py-1 text-[13px]', who.includes(p.id) ? 'border-accent bg-accent/10 font-semibold text-accent' : 'border-line')}>
+                    <input type="checkbox" className="sr-only" checked={who.includes(p.id)}
+                      onChange={() => setWho(who.includes(p.id) ? who.filter((x) => x !== p.id) : [...who, p.id])} />
+                    {p.display_name}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-[12px] text-muted">Admins always see every account. Members see only the accounts ticked here.</p>
+            </div>
+          )}
         </div>
 
         {tried && missing > 0 && (

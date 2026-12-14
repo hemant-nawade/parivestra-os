@@ -13,7 +13,8 @@ import { createStream, fetchKpis, PIPELINE_TYPES, updateStream, type StreamKpi }
 const TYPE_TONE: Record<number, 'agent' | 'accent' | 'warn' | 'muted'> = { 1: 'agent', 2: 'accent', 3: 'warn', 4: 'muted' };
 
 export default function Snapshot() {
-  const { isLeadOrAdmin } = useAuth();
+  const { profile, isAdmin } = useAuth();
+  const isLeadOrAdmin = !!profile;
   const kpis = useQuery(fetchKpis);
   const [type, setType] = useState<number | 0>(0);
   const [creating, setCreating] = useState(false);
@@ -34,7 +35,7 @@ export default function Snapshot() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageTitle to="/reporting" />
-        {isLeadOrAdmin && <Button onClick={() => setCreating(true)}><Plus size={16} /> New pipeline</Button>}
+        {isAdmin && <Button onClick={() => setCreating(true)}><Plus size={16} /> New pipeline</Button>}
       </div>
 
       <div className="flex flex-wrap gap-3">

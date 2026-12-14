@@ -163,7 +163,8 @@ function PidRows({ stream, partners, period }: { stream: StreamLite; partners: s
 }
 
 function CellModal({ sel, period, onClose, onChanged }: { sel: { s: StreamLite; c: MatrixCell } | null; period: Period; onClose: () => void; onChanged: () => void }) {
-  const { isLeadOrAdmin } = useAuth();
+  const { profile } = useAuth();
+  const isLeadOrAdmin = !!profile; // you only see accounts you have access to (admin: all), so you can update them
   const pids = useQuery(() => (sel ? fetchPids(sel.s.id) : Promise.resolve([])), [sel?.s.id]);
   const [pct, setPct] = useState('');
   const [reason, setReason] = useState('');

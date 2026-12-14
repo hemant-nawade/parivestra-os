@@ -316,7 +316,7 @@ export const pick = (c: MatrixCell | PidRow, p: Period, f: 'gross' | 'passed' | 
 // ---------------------------------------------------------------------------
 export interface SetupClient {
   id: string; client_name: string; sub_account: string; source_url: string; source_tab: string;
-  client_share_pct: number; live: boolean; column_map: Partial<ColumnMap>;
+  client_share_pct: number; live: boolean; run_hour: number; column_map: Partial<ColumnMap>;
   last_run_at: string | null; last_run_status: string; last_run_error: string;
 }
 export interface SetupVendor {
@@ -327,7 +327,7 @@ export interface SetupVendor {
 
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
-    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, column_map, last_run_at, last_run_status, last_run_error')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, column_map, last_run_at, last_run_status, last_run_error')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>
@@ -356,3 +356,19 @@ export const SHEET_PRESETS: Record<string, { label: string; tab: string; share: 
   custom: { label: 'Other sheet (type column names)', tab: '', share: 100,
     cols: { date: '', identifier: '', orders: '', sales: '', commission: '', filter_col: '', filter_val: '' } },
 };
+
+// ---------------------------------------------------------------------------
+// Who can see which account (admin decides)
+// ---------------------------------------------------------------------------
+export interface StreamMember { stream_id: string; actor_id: string; display_name: string }
+export const fetchStreamMembers = async () =>
+  unwrap(await supabase.from('v_report_stream_members').select('stream_id, actor_id, display_name')) as StreamMember[];
+export async function setStreamMembers(streamId: string, actorIds: string[]) {
+  const del = await supabase.from('report_stream_members').delete().eq('stream_id', streamId);
+  if (del.error) throw del.error;
+  if (actorIds.length) {
+    const ins = await supabase.from('report_stream_members').insert(actorIds.map((a) => ({ stream_id: streamId, actor_id: a })));
+    if (ins.error) throw ins.error;
+  }
+}
+export const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'am' : 'pm'}`;

@@ -169,7 +169,8 @@ const splitMails = (t: string) => t.split(/[\s,;]+/).map((x) => x.trim()).filter
 function EmailModal({ sel, existing, onClose, onSaved }: {
   sel: { d: Destination; s: StreamLite } | null; existing?: EmailSchedule; onClose: () => void; onSaved: () => void;
 }) {
-  const { isLeadOrAdmin } = useAuth();
+  const { profile } = useAuth();
+  const isLeadOrAdmin = !!profile; // you only see accounts you have access to (admin: all), so you can update them
   const [f, setF] = useState<Record<string, string | boolean>>({});
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);

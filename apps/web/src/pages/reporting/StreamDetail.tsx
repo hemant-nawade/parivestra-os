@@ -22,7 +22,8 @@ const ISSUE_WORD: Record<string, string> = {
 
 export default function StreamDetail() {
   const { id = '' } = useParams();
-  const { isLeadOrAdmin } = useAuth();
+  const { profile } = useAuth();
+  const isLeadOrAdmin = !!profile; // you only see accounts you have access to (admin: all), so you can update them
   const stream = useQuery(() => fetchStream(id), [id]);
   const kpis = useQuery(fetchKpis);
   const dests = useQuery(() => fetchDestinations(id), [id]);

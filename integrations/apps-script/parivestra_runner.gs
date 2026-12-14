@@ -18,7 +18,8 @@
  *        SUPABASE_URL   = https://<project>.supabase.co
  *        SUPABASE_ANON  = the anon / publishable key (same one the website uses)
  *        RUNNER_KEY     = from the website: Reporting → Setup → "Runner key" (admin only)
- *   3. Run installDailyTrigger once and allow access. Run runNow to test.
+ *   3. Run installDailyTrigger once and allow access (it wakes up hourly; each account runs at its own
+ *      run time from the Setup page). Run runNow to test every account right away.
  *
  * Vendor sheets: the runner owns one tab per vendor sheet (default "Parivestra report").
  * Each run rewrites the last DAYS_BACK days in that tab, so late corrections from the client flow through.
@@ -29,9 +30,8 @@
 var DAYS_BACK = 2;        // how many past days to (re)send each run (Hypd adds ~2 lakh rows a day, keep this small)
 var CHUNK = 20000;        // rows read per step, so big sheets never load at once
 var MAX_MINUTES = 5;      // Apps Script stops at 6 min; we stop cleanly before that and show ❌ with the reason
-var RUN_HOUR = 9;         // daily, around 9am (script time zone)
 
-function runNow() { runAll_(); }
+function runNow() { runAll_({ all: true }); }   // every account now, whatever its run time
 
 /**
  * TEST on old sheet copies: put the dates that exist in the copy, then Run.
@@ -41,13 +41,19 @@ var TEST_FROM = '2026-12-01';
 var TEST_TO   = '2026-12-08';
 function runTestDates() { runAll_({ from: TEST_FROM, to: TEST_TO }); }
 
+/**
+ * Wakes up every hour. Each account runs once a day at ITS OWN run time (set per account on the Setup page,
+ * India time), because every client refreshes its sheet at a different hour.
+ */
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'runAll_') ScriptApp.deleteTrigger(t);
+    var f = t.getHandlerFunction();
+    if (f === 'runAll_' || f === 'hourly_') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('runAll_').timeBased().everyDays(1).atHour(RUN_HOUR).create();
-  Logger.log('Daily trigger installed (around ' + RUN_HOUR + ':00).');
+  ScriptApp.newTrigger('hourly_').timeBased().everyHours(1).create();
+  Logger.log('Hourly trigger installed. Each account runs at its own run time (India time).');
 }
+function hourly_() { runAll_(); }
 
 // ---------------------------------------------------------------------------
 
@@ -58,7 +64,12 @@ function runAll_(forceWindow) {
 
   var clients = rpc_(cfg, 'report_runner_config', { p_key: cfg.key });
   var window = (forceWindow && forceWindow.from) ? forceWindow : lastDays_(DAYS_BACK);
-  Logger.log(clients.length + ' client sheet(s) to run.');
+  var runEverything = !!(forceWindow && (forceWindow.all || forceWindow.from));
+  var hourNow = Number(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'H'));
+  if (!runEverything) {
+    clients = clients.filter(function (c) { return Number(c.run_hour == null ? 9 : c.run_hour) === hourNow; });
+  }
+  Logger.log(clients.length + ' client sheet(s) to run' + (runEverything ? '.' : ' at ' + hourNow + ':00 IST.'));
 
   clients.forEach(function (c) {
     var label = c.client + (c.account ? ' · ' + c.account : '');
