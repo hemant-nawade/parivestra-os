@@ -22,10 +22,13 @@
  *
  * Vendor sheets: the runner owns one tab per vendor sheet (default "Parivestra report").
  * Each run rewrites the last DAYS_BACK days in that tab, so late corrections from the client flow through.
+ * Big client sheets: only the needed dates are read (date column first, from the bottom), CHUNK rows at a time.
+ * Dates go to the vendor sheet as text exactly as the client shows them, so time zones never shift a date.
  */
 
-var DAYS_BACK = 3;        // how many past days to (re)send each run
-var TAIL_ROWS = 30000;    // only read the last N rows of big client sheets
+var DAYS_BACK = 2;        // how many past days to (re)send each run (Hypd adds ~2 lakh rows a day, keep this small)
+var CHUNK = 20000;        // rows read per step, so big sheets never load at once
+var MAX_MINUTES = 5;      // Apps Script stops at 6 min; we stop cleanly before that and show ❌ with the reason
 var RUN_HOUR = 9;         // daily, around 9am (script time zone)
 
 function runNow() { runAll_(); }
@@ -98,16 +101,15 @@ function readClient_(c, window) {
   if (!cols.date || !cols.identifier || !cols.commission) {
     throw new Error('Columns not set (date, unique ID, commission). Fill them on the Setup page.');
   }
+  var t0 = Date.now();
   var ss = SpreadsheetApp.openByUrl(c.source_url);
+  var tz = ss.getSpreadsheetTimeZone();            // dates are read in the client sheet's own time zone
   var sh = c.source_tab ? ss.getSheetByName(c.source_tab) : ss.getSheets()[0];
   if (!sh) throw new Error('Tab "' + c.source_tab + '" not found in the client sheet');
 
   var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
-  if (lastRow < 2) return { header: [], rows: [], ingest: [], idx: {} };
+  if (lastRow < 2) return { header: [], rows: [], ingest: [], idx: {}, dupes: 0 };
   var header = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
-  var start = Math.max(2, lastRow - TAIL_ROWS + 1);
-  var values = sh.getRange(start, 1, lastRow - start + 1, lastCol).getValues();
-
   var idx = {
     date: col_(header, cols.date), id: col_(header, cols.identifier), comm: col_(header, cols.commission),
     sales: cols.sales ? col_(header, cols.sales) : -1, orders: cols.orders ? col_(header, cols.orders) : -1,
@@ -118,24 +120,53 @@ function readClient_(c, window) {
   });
   var want = String(cols.filter_val || '').trim().toLowerCase();
 
+  // 1. Find where the needed dates start: read ONLY the date column, from the bottom up, until a whole
+  //    block is older than the window. New rows are added at the bottom, so this is a short walk.
+  var start = 2, bottom = lastRow;
+  while (bottom >= 2) {
+    var top = Math.max(2, bottom - CHUNK + 1);
+    var dates = sh.getRange(top, idx.date + 1, bottom - top + 1, 1).getValues();
+    var anyInWindow = false;
+    for (var i = 0; i < dates.length; i++) {
+      var d0 = isoDate_(dates[i][0], tz);
+      if (d0 && d0 >= window.from) { anyInWindow = true; break; }
+    }
+    if (!anyInWindow) { start = bottom + 1; break; }
+    bottom = top - 1;
+  }
+  if (start > lastRow) return { header: header, rows: [], ingest: [], idx: idx, dupes: 0 };
+
+  // 2. Read just those rows, CHUNK at a time. Keep only rows in the window (and the filter), drop the rest at once.
   var rows = [], ingest = [], seen = {}, dupes = 0;
-  values.forEach(function (r) {
-    if (idx.filter >= 0 && want && String(r[idx.filter]).trim().toLowerCase() !== want) return;
-    // Logic sheet step 6: a duplicate is the WHOLE row repeated, not one cell
-    var key = JSON.stringify(r);
-    if (seen[key]) { dupes++; return; }
-    seen[key] = true;
-    var d = isoDate_(r[idx.date]);
-    if (!d || d < window.from || d > window.to) return;
-    var id = cleanId_(r[idx.id]);
-    rows.push({ raw: r, date: d, id: id });
-    ingest.push({
-      date: d, identifier: id,
-      orders: idx.orders >= 0 ? String(r[idx.orders]) : '1',
-      sales: idx.sales >= 0 ? String(r[idx.sales]) : '0',
-      commission: String(r[idx.comm])
-    });
-  });
+  for (var r0 = start; r0 <= lastRow; r0 += CHUNK) {
+    if ((Date.now() - t0) / 60000 > MAX_MINUTES) {
+      throw new Error('Client sheet too big to finish in time (stopped at row ' + r0 + ' of ' + lastRow + '). Lower DAYS_BACK in the script.');
+    }
+    var n = Math.min(CHUNK, lastRow - r0 + 1);
+    var block = sh.getRange(r0, 1, n, lastCol);
+    var values = block.getValues();
+    var shown = sh.getRange(r0, idx.date + 1, n, 1).getDisplayValues();   // the date exactly as the client sees it
+    for (var j = 0; j < values.length; j++) {
+      var r = values[j];
+      if (idx.filter >= 0 && want && String(r[idx.filter]).trim().toLowerCase() !== want) continue;
+      var d = isoDate_(r[idx.date], tz);
+      if (!d || d < window.from || d > window.to) continue;
+      // Logic sheet step 6: a duplicate is the WHOLE row repeated, not one cell
+      var key = r.join('\u0001');
+      if (seen[key]) { dupes++; continue; }
+      seen[key] = true;
+      var id = cleanId_(r[idx.id]);
+      var raw = r.slice();
+      raw[idx.date] = shown[j][0];                   // keep the date as text, so no time zone can shift it
+      rows.push({ raw: raw, date: d, id: id });
+      ingest.push({
+        date: d, identifier: id,
+        orders: idx.orders >= 0 ? String(r[idx.orders]) : '1',
+        sales: idx.sales >= 0 ? String(r[idx.sales]) : '0',
+        commission: String(r[idx.comm])
+      });
+    }
+  }
   return { header: header, rows: rows, ingest: ingest, idx: idx, dupes: dupes };
 }
 
@@ -156,12 +187,15 @@ function writeVendor_(c, v, src, window) {
   var sh = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
   var width = src.header.length;
 
-  // keep rows outside this window, replace rows inside it
+  // keep rows outside this window, replace rows inside it (dates read as text, exactly as written)
   var keep = [];
   if (sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(width, sh.getLastColumn())).getValues().forEach(function (r) {
-      var d = isoDate_(r[src.idx.date]);
-      if (!d || d < window.from || d > window.to) keep.push(r.slice(0, width));
+    var n = sh.getLastRow() - 1, w = Math.max(width, sh.getLastColumn());
+    var vals = sh.getRange(2, 1, n, w).getValues();
+    var shownDates = sh.getRange(2, src.idx.date + 1, n, 1).getDisplayValues();
+    vals.forEach(function (r, i) {
+      var d = isoDate_(shownDates[i][0]);
+      if (!d || d < window.from || d > window.to) { var k = r.slice(0, width); k[src.idx.date] = shownDates[i][0]; keep.push(k); }
     });
   }
   var all = keep.concat(out);
@@ -169,6 +203,8 @@ function writeVendor_(c, v, src, window) {
 
   sh.clearContents();
   sh.getRange(1, 1, 1, width).setValues([src.header]).setFontWeight('bold');
+  // date column is plain text: the vendor sheet's time zone can never move a date by a day
+  sh.getRange(1, src.idx.date + 1, Math.max(all.length + 1, 2), 1).setNumberFormat('@');
   if (all.length) sh.getRange(2, 1, all.length, width).setValues(all);
   sh.setFrozenRows(1);
   return out.length;
@@ -212,8 +248,8 @@ function num_(v) {
 }
 
 /** Date cell → 'yyyy-mm-dd'. Accepts real dates, dd-mm-yyyy, dd/mm/yyyy and yyyy-mm-dd. */
-function isoDate_(v) {
-  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+function isoDate_(v, tz) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz || 'Asia/Kolkata', 'yyyy-MM-dd');
   var s = String(v || '').trim(), m;
   if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + pad_(m[2]) + '-' + pad_(m[3]);
   if ((m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/))) return m[3] + '-' + pad_(m[2]) + '-' + pad_(m[1]);
@@ -222,7 +258,7 @@ function isoDate_(v) {
 function pad_(x) { return ('0' + x).slice(-2); }
 
 function lastDays_(n) {
-  var tz = Session.getScriptTimeZone(), today = new Date();
+  var tz = 'Asia/Kolkata', today = new Date();
   var from = new Date(today.getTime() - n * 86400000);
   return { from: Utilities.formatDate(from, tz, 'yyyy-MM-dd'), to: Utilities.formatDate(today, tz, 'yyyy-MM-dd') };
 }
