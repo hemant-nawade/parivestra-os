@@ -374,3 +374,26 @@ export async function setStreamMembers(streamId: string, actorIds: string[]) {
   }
 }
 export const hourLabel = (h: number) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'am' : 'pm'}`;
+
+// ---------------------------------------------------------------------------
+// Dashboard (like the Business Snapshot / Executive Insights sheet)
+// ---------------------------------------------------------------------------
+export interface DashClient {
+  stream_id: string; client_name: string; sub_account: string; pipeline_type: number; live: boolean; is_appsflyer: boolean;
+  gross_yesterday: number; ours_yesterday: number; orders_yesterday: number;
+  gross_week: number; ours_week: number; orders_week: number; gross_last_week: number;
+  gross_month: number; ours_month: number; passed_month: number; orders_month: number; sales_month: number;
+  gross_same_days_last_month: number; gross_per_day: number; ours_per_day: number;
+  data_till: string | null; last_run_at: string | null; last_run_status: string; vendors: number;
+}
+export interface DashVendor {
+  vendor_key: string; vendor: string; accounts: number; account_names: string;
+  passed_yesterday: number; passed_week: number; passed_month: number; gross_month: number;
+  orders_month: number; orders_week: number; pct_missing: boolean;
+}
+const numify = <T extends object>(rows: T[]) =>
+  rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && !k.endsWith('_name') && k !== 'vendor' ? Number(v) : v])) as T);
+export const fetchDashClients = async () =>
+  numify(unwrap(await supabase.from('v_report_dash_clients').select('*').order('client_name').order('sub_account')) as DashClient[]);
+export const fetchDashVendors = async () =>
+  numify(unwrap(await supabase.from('v_report_dash_vendors').select('*').order('passed_month', { ascending: false })) as DashVendor[]);

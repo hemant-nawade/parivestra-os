@@ -1,183 +1,213 @@
 import PageTitle from '@/core/PageTitle';
-import { useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, Plus } from 'lucide-react';
 import { Card, Empty, ErrorBox, Stat } from '@/components/ui';
-import { Badge, Button, Input, Label, Modal } from '@/components/form';
-import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { inr } from '@/lib/format';
-import { createStream, fetchKpis, PIPELINE_TYPES, updateStream, type StreamKpi } from '@/lib/reporting';
+import { fetchDashClients, fetchDashVendors, type DashClient } from '@/lib/reporting';
 
-const TYPE_TONE: Record<number, 'agent' | 'accent' | 'warn' | 'muted'> = { 1: 'agent', 2: 'accent', 3: 'warn', 4: 'muted' };
+/** Dashboard: numbers only, like the Business Snapshot / Executive Insights sheet. On/off lives on Setup. */
+
+type Basis = 'gross' | 'ours';
+const change = (now: number, before: number) => (before > 0 ? (now - before) / before : null);
+const pctTxt = (x: number | null) => (x == null ? '—' : `${x >= 0 ? '+' : ''}${(x * 100).toFixed(0)}%`);
+const lakh = (n: number) => (Math.abs(n) >= 100000 ? `₹${(n / 100000).toFixed(2)} L` : inr(n));
+const label = (c: DashClient) => `${c.client_name}${c.sub_account ? ` · ${c.sub_account}` : ''}`;
+
+function daysAgo(iso: string | null) {
+  if (!iso) return null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  return Math.round((Date.parse(today) - Date.parse(iso)) / 86400000);
+}
+
+function Feed({ c }: { c: DashClient }) {
+  const d = daysAgo(c.data_till);
+  if (d == null) return <span className="text-muted">No data yet</span>;
+  const when = new Date(`${c.data_till}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return <span className={clsx(d <= 1 ? 'text-ok' : d <= 3 ? 'text-warn' : 'text-bad', 'font-medium')}>{when}{d > 1 ? ` · ${d} days late` : ''}</span>;
+}
 
 export default function Snapshot() {
-  const { profile, isAdmin } = useAuth();
-  const isLeadOrAdmin = !!profile;
-  const kpis = useQuery(fetchKpis);
-  const [type, setType] = useState<number | 0>(0);
-  const [creating, setCreating] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
+  const clients = useQuery(fetchDashClients);
+  const vendors = useQuery(fetchDashVendors);
+  const [tab, setTab] = useState<'clients' | 'vendors'>('clients');
+  const [basis, setBasis] = useState<Basis>('gross');
 
-  const all = kpis.data ?? [];
-  const shown = useMemo(() => all.filter((k) => !type || k.pipeline_type === type), [all, type]);
-  const live = all.filter((k) => k.live);
-  const sum = (f: keyof StreamKpi) => live.reduce((a, k) => a + Number(k[f] ?? 0), 0);
-  const issues = all.reduce((a, k) => a + Number(k.open_issues), 0);
+  const all = useMemo(() => clients.data ?? [], [clients.data]);
+  const pick = (c: DashClient, p: 'yesterday' | 'week' | 'month') =>
+    basis === 'gross' ? c[`gross_${p}`] : c[`ours_${p}`];
 
-  async function toggle(k: StreamKpi) {
-    setErr(null);
-    try { await updateStream(k.stream_id, { live: !k.live }); kpis.refetch(); } catch (e) { setErr(e); }
-  }
+  const sum = (f: (c: DashClient) => number) => all.reduce((a, c) => a + (Number(f(c)) || 0), 0);
+  const mtd = sum((c) => pick(c, 'month'));
+  const mtdGross = sum((c) => c.gross_month);
+  const sameDaysLast = sum((c) => c.gross_same_days_last_month);
+  const week = sum((c) => c.gross_week);
+  const lastWeek = sum((c) => c.gross_last_week);
+  const top = [...all].sort((a, b) => b.gross_month - a.gross_month)[0];
+  const withData = all.filter((c) => c.live || c.gross_month > 0);
+  const upToDate = withData.filter((c) => { const d = daysAgo(c.data_till); return d != null && d <= 1; }).length;
+  const passed = sum((c) => c.passed_month);
+
+  const rows = [...all].sort((a, b) => b.gross_month - a.gross_month || Number(b.live) - Number(a.live));
+  const af = rows.filter((c) => c.is_appsflyer);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageTitle to="/reporting" />
-        {isAdmin && <Button onClick={() => setCreating(true)}><Plus size={16} /> New pipeline</Button>}
-      </div>
+      <PageTitle to="/reporting" />
+      {(clients.error ?? vendors.error) != null && <ErrorBox error={clients.error ?? vendors.error} />}
 
+      {/* Executive summary */}
       <div className="flex flex-wrap gap-3">
-        <Stat label="Revenue this month (MRR)" value={inr(sum('mrr'))} sub={`week ${inr(sum('wrr'))} · earned per day ${inr(sum('drr'))}`} />
-        <Stat label="We keep this month (MRC)" value={inr(sum('mrc'))} sub={`week ${inr(sum('wrc'))} · per day ${inr(sum('drc'))}`} tone="ok" />
-        <Stat label="Passed to partners" value={inr(sum('passed_mtd'))} sub="this month" />
-        <Stat label="Pipelines on" value={`${live.length} of ${all.length}`} sub={`${all.reduce((a, k) => a + Number(k.partners), 0)} partner links`} />
-        <Stat label="Problems to check" value={String(issues)} sub="unknown IDs, bad rows" tone={issues ? 'bad' : 'ok'} />
+        <Stat label={basis === 'gross' ? 'Commission this month' : 'We keep this month'} value={lakh(mtd)}
+          sub={sameDaysLast > 0 ? `${pctTxt(change(mtdGross, sameDaysLast))} vs same days last month` : 'no data for last month yet'}
+          tone={change(mtdGross, sameDaysLast) == null ? undefined : (change(mtdGross, sameDaysLast)! >= 0 ? 'ok' : 'bad')} />
+        <Stat label="This week vs last week" value={pctTxt(change(week, lastWeek))} sub={`${lakh(week)} vs ${lakh(lastWeek)}`}
+          tone={change(week, lastWeek) == null ? undefined : (change(week, lastWeek)! >= 0 ? 'ok' : 'bad')} />
+        <Stat label="Largest client" value={top && top.gross_month > 0 ? label(top) : '—'}
+          sub={top && mtdGross > 0 ? `${((top.gross_month / mtdGross) * 100).toFixed(0)}% of this month` : undefined} />
+        <Stat label="Passed to vendors this month" value={lakh(passed)} sub={mtdGross > 0 ? `we keep ${lakh(mtdGross - passed)}` : undefined} />
+        <Stat label="Feeds up to date" value={`${upToDate} of ${withData.length}`} sub="data till yesterday or today"
+          tone={withData.length && upToDate < withData.length ? 'warn' : 'ok'} />
       </div>
 
-      {err !== null && <ErrorBox error={err} />}
-      {kpis.error !== null && <ErrorBox error={kpis.error} />}
-
-      <Card title="Pipelines, month to date" right="R = revenue from the brand · C = what we keep">
-        <div className="mb-3 flex flex-wrap gap-1 rounded-xl bg-soft p-1">
-          {[0, 1, 2, 3, 4].map((t) => (
-            <button key={t} onClick={() => setType(t)}
-              className={clsx('rounded-lg px-3 py-1.5 text-[13.5px] font-semibold', type === t ? 'bg-surface text-navy shadow-sm' : 'text-ink2')}>
-              {t === 0 ? 'All' : `${PIPELINE_TYPES[t].short} · ${PIPELINE_TYPES[t].name}`}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-xl border border-line bg-surface p-1">
+          {(['clients', 'vendors'] as const).map((k) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={clsx('rounded-lg px-4 py-1.5 text-[14px] font-semibold', tab === k ? 'bg-accent text-white' : 'text-ink2')}>
+              {k === 'clients' ? `Clients (${all.length})` : `Vendors (${vendors.data?.length ?? 0})`}
             </button>
           ))}
         </div>
-
-        {kpis.loading ? <Empty>Loading…</Empty> : shown.length === 0 ? <Empty>No pipelines of this type yet.</Empty> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-line text-[12.5px] font-semibold text-muted">
-                  <th className="pb-2 pr-3">Client</th><th className="pb-2 pr-3">Type</th><th className="pb-2 pr-3">On / off</th>
-                  <th className="pb-2 pr-3">Partners</th><th className="pb-2 pr-3">MRR</th><th className="pb-2 pr-3">MRC</th>
-                  <th className="pb-2 pr-3">Earned per day (DRR)</th><th className="pb-2 pr-3">Last data</th><th className="pb-2">Problems</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((k) => (
-                  <tr key={k.stream_id} className="border-b border-line text-[14px] last:border-0">
-                    <td className="py-2.5 pr-3">
-                      <Link to={`/reporting/${k.stream_id}`} className="font-semibold text-navy hover:text-accent">{k.client_name}</Link>
-                      <div className="text-[12.5px] text-muted">{k.sub_account}</div>
-                    </td>
-                    <td className="py-2.5 pr-3"><Badge tone={TYPE_TONE[k.pipeline_type]}>{PIPELINE_TYPES[k.pipeline_type]?.name}</Badge></td>
-                    <td className="py-2.5 pr-3"><Switch on={k.live} disabled={!isLeadOrAdmin} onChange={() => toggle(k)} /></td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums">{k.partners}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums">{inr(k.mrr)}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums font-semibold text-ok">{inr(k.mrc)}</td>
-                    <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums">{inr(k.drr)}</td>
-                    <td className="py-2.5 pr-3 text-[13px] text-ink2">{k.last_data_date ?? 'no data yet'}</td>
-                    <td className="py-2.5">
-                      {Number(k.open_issues) > 0
-                        ? <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-bad"><AlertTriangle size={14} />{k.open_issues}</span>
-                        : <span className="text-[13px] text-muted">—</span>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.filter((k) => Number(k.mrr) > 0 || k.live).map((k) => (
-          <Link key={k.stream_id} to={`/reporting/${k.stream_id}`} className="rounded-2xl border border-line bg-surface p-4 transition hover:border-accent/40">
-            <div className="mb-2 flex items-center gap-2">
-              <span className="text-[15px] font-semibold text-navy">{k.client_name} · {k.sub_account}</span>
-              <span className={clsx('ml-auto h-2.5 w-2.5 rounded-full', k.live ? 'bg-ok' : 'bg-muted/40')} title={k.live ? 'On' : 'Off'} />
-            </div>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              {[['WRR', k.wrr], ['MRR', k.mrr], ['DRR', k.drr], ['WRC', k.wrc], ['MRC', k.mrc], ['DRC', k.drc]].map(([l, v]) => (
-                <div key={l as string} className="rounded-lg bg-soft px-2 py-1.5">
-                  <div className="text-[11.5px] font-semibold text-muted">{l}</div>
-                  <div className="text-[13.5px] font-semibold tabular-nums text-navy">{inr(v as number)}</div>
-                </div>
-              ))}
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      <NewStreamModal open={creating} onClose={() => setCreating(false)} />
-    </div>
-  );
-}
-
-export function Switch({ on, onChange, disabled }: { on: boolean; onChange: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onChange}
-      className={clsx('relative inline-flex h-6 w-11 items-center rounded-full transition disabled:opacity-50', on ? 'bg-ok' : 'bg-fieldline')}>
-      <span className={clsx('inline-block h-5 w-5 rounded-full bg-white shadow transition', on ? 'translate-x-5' : 'translate-x-0.5')} />
-      <span className="sr-only">{on ? 'On' : 'Off'}</span>
-    </button>
-  );
-}
-
-function NewStreamModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const nav = useNavigate();
-  const [f, setF] = useState({ client: '', sub: '', type: 1, label: '', url: '', how: '', pct: '' });
-  const [err, setErr] = useState<unknown>(null);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setErr(null);
-    try {
-      const r = await createStream({
-        client_name: f.client.trim(), sub_account: f.sub.trim(), pipeline_type: f.type as 1 | 2 | 3 | 4,
-        source_label: f.label.trim(), source_url: f.url.trim(), how_it_runs: f.how.trim(),
-        default_pass_pct: f.pct === '' ? null : Number(f.pct),
-      });
-      onClose();
-      nav(`/reporting/${r.id}`);
-    } catch (x) { setErr(x); }
-  }
-  return (
-    <Modal open={open} title="New pipeline" onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>CLIENT (WHO PAYS US)</Label><Input value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} placeholder="Hypd" required /></div>
-          <div><Label>SUB-ACCOUNT (OPTIONAL)</Label><Input value={f.sub} onChange={(e) => setF({ ...f, sub: e.target.value })} placeholder="Meesho" /></div>
-        </div>
-        <div>
-          <Label>HOW DOES THE DATA COME?</Label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((t) => (
-              <button type="button" key={t} onClick={() => setF({ ...f, type: t })}
-                className={clsx('rounded-xl border p-3 text-left', f.type === t ? 'border-accent bg-accent/5' : 'border-line')}>
-                <div className="text-[14px] font-semibold text-navy">{PIPELINE_TYPES[t].short} · {PIPELINE_TYPES[t].name}</div>
-                <div className="text-[12.5px] text-ink2">{PIPELINE_TYPES[t].example}</div>
+        {tab === 'clients' && (
+          <div className="ml-auto flex rounded-xl border border-line bg-surface p-1 text-[13px]">
+            {(['gross', 'ours'] as const).map((k) => (
+              <button key={k} onClick={() => setBasis(k)}
+                className={clsx('rounded-lg px-3 py-1 font-semibold', basis === k ? 'bg-soft text-navy' : 'text-muted')}>
+                {k === 'gross' ? 'Commission (gross)' : 'What we keep'}
               </button>
             ))}
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>SOURCE NAME</Label><Input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} placeholder="HYPD <> Parivestra | FY26-27" /></div>
-          <div><Label>SOURCE LINK (OPTIONAL)</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://…" /></div>
-        </div>
-        <div><Label>DEFAULT % PASSED TO PARTNERS (OPTIONAL)</Label><Input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} placeholder="e.g. 70" /></div>
-        <p className="text-[12.5px] text-muted">Next you add partners (destinations) and their tracking IDs. The pipeline starts switched off.</p>
-        {err !== null && <ErrorBox error={err} />}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit">Create pipeline</Button>
-        </div>
-      </form>
-    </Modal>
+        )}
+      </div>
+
+      {tab === 'clients' ? (
+        <>
+          <Card title="Clients: money coming in">
+            {clients.loading ? <Empty>Loading…</Empty> : rows.length === 0 ? <Empty>No accounts you can see yet.</Empty> : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] text-[13.5px]">
+                  <thead>
+                    <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
+                      <th className="py-2 pr-3">Client</th>
+                      <th className="py-2 pr-3 text-right">Yesterday</th>
+                      <th className="py-2 pr-3 text-right">This week</th>
+                      <th className="py-2 pr-3 text-right">This month</th>
+                      <th className="py-2 pr-3 text-right">Per day</th>
+                      <th className="py-2 pr-3 text-right">vs last month</th>
+                      <th className="py-2 pr-3 text-right">Orders / events (month)</th>
+                      <th className="py-2 pr-3">Data till</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((c) => {
+                      const ch = change(c.gross_month, c.gross_same_days_last_month);
+                      return (
+                        <tr key={c.stream_id} className={clsx('border-b border-line/60', !c.live && c.gross_month === 0 && 'opacity-50')}>
+                          <td className="py-2.5 pr-3">
+                            <Link to={`/reporting/${c.stream_id}`} className="font-semibold hover:text-accent">{label(c)}</Link>
+                            <div className="text-[11.5px] text-muted">{c.is_appsflyer ? 'AppsFlyer' : `Type ${c.pipeline_type}`} · {c.vendors} vendor{c.vendors === 1 ? '' : 's'}</div>
+                          </td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{inr(pick(c, 'yesterday'))}</td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{inr(pick(c, 'week'))}</td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-right font-semibold tabular-nums">{inr(pick(c, 'month'))}</td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{inr(basis === 'gross' ? c.gross_per_day : c.ours_per_day)}</td>
+                          <td className={clsx('whitespace-nowrap py-2.5 pr-3 text-right tabular-nums', ch == null ? 'text-muted' : ch >= 0 ? 'text-ok' : 'text-bad')}>{pctTxt(ch)}</td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{Number(c.orders_month).toLocaleString('en-IN')}</td>
+                          <td className="whitespace-nowrap py-2.5 pr-3 text-[12.5px]"><Feed c={c} /></td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="font-bold">
+                      <td className="py-2.5 pr-3">Total</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">{inr(sum((c) => pick(c, 'yesterday')))}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">{inr(sum((c) => pick(c, 'week')))}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">{inr(mtd)}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">{inr(sum((c) => (basis === 'gross' ? c.gross_per_day : c.ours_per_day)))}</td>
+                      <td className="py-2.5 pr-3 text-right tabular-nums">{pctTxt(change(mtdGross, sameDaysLast))}</td>
+                      <td colSpan={2} />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="mt-3 text-[12px] text-muted">
+              Per day = this month ÷ working days so far (Mon–Sat, minus holidays). “vs last month” compares the same days.
+              Switch accounts on or off, or change vendors and %, on <Link to="/reporting/setup" className="text-accent">Setup</Link>.
+            </p>
+          </Card>
+
+          {af.length > 0 && (
+            <Card title="AppsFlyer: paid events">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-[13.5px]">
+                  <thead>
+                    <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
+                      <th className="py-2 pr-3">App</th><th className="py-2 pr-3 text-right">Yesterday</th>
+                      <th className="py-2 pr-3 text-right">This week</th><th className="py-2 pr-3 text-right">This month</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {af.map((c) => (
+                      <tr key={c.stream_id} className="border-b border-line/60">
+                        <td className="py-2.5 pr-3 font-semibold">{c.client_name}</td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">{Number(c.orders_yesterday).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">{Number(c.orders_week).toLocaleString('en-IN')}</td>
+                        <td className="py-2.5 pr-3 text-right tabular-nums">{Number(c.orders_month).toLocaleString('en-IN')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </>
+      ) : (
+        <Card title="Vendors: money going out">
+          {vendors.loading ? <Empty>Loading…</Empty> : (vendors.data ?? []).length === 0 ? <Empty>No vendors yet.</Empty> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-[13.5px]">
+                <thead>
+                  <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
+                    <th className="py-2 pr-3">Vendor</th>
+                    <th className="py-2 pr-3">Works on</th>
+                    <th className="py-2 pr-3 text-right">Yesterday</th>
+                    <th className="py-2 pr-3 text-right">This week</th>
+                    <th className="py-2 pr-3 text-right">This month</th>
+                    <th className="py-2 pr-3 text-right">Orders / events (month)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(vendors.data ?? []).map((v) => (
+                    <tr key={v.vendor_key} className="border-b border-line/60 align-top">
+                      <td className="py-2.5 pr-3 font-semibold">{v.vendor}
+                        {v.pct_missing && <div className="text-[11.5px] font-medium text-warn">% not set on some accounts</div>}
+                      </td>
+                      <td className="max-w-[320px] py-2.5 pr-3 text-[12.5px] text-ink2">{v.accounts} account{v.accounts === 1 ? '' : 's'}: {v.account_names}</td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{inr(v.passed_yesterday)}</td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{inr(v.passed_week)}</td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-right font-semibold tabular-nums">{inr(v.passed_month)}</td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums">{Number(v.orders_month).toLocaleString('en-IN')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-3 text-[12px] text-muted">What each vendor gets from us (their % of our share). The same vendor on several accounts is shown once.</p>
+        </Card>
+      )}
+    </div>
   );
 }

@@ -13,7 +13,7 @@ import {
   streamToken, toIngestRows, updateDestination, updateStream,
   type ColumnMap, type Destination, type IngestResult,
 } from '@/lib/reporting';
-import { Switch } from './Snapshot';
+import { Switch } from './Switch';
 
 const ISSUE_WORD: Record<string, string> = {
   unmapped_id: 'Unknown ID', ambiguous_id: 'ID under 2 partners', bad_date: 'Unreadable row',

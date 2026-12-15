@@ -12,7 +12,7 @@ import {
   changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, runnerKey, saveClient, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
-import { Switch } from './Snapshot';
+import { Switch } from './Switch';
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
