@@ -95,7 +95,12 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function ErrorBox({ error }: { error: unknown }) {
-  const message = error instanceof Error ? error.message : String(error);
+  // Supabase errors are plain objects ({ message, details, hint }), not Error instances
+  const o = error as { message?: unknown; details?: unknown; hint?: unknown } | null;
+  const message = error instanceof Error ? error.message
+    : o && typeof o === 'object' && typeof o.message === 'string'
+      ? [o.message, typeof o.details === 'string' ? o.details : '', typeof o.hint === 'string' ? o.hint : ''].filter(Boolean).join(' · ')
+      : String(error);
   return (
     <div className="rounded-lg border border-bad/25 bg-bad/5 p-3 text-[13px] leading-relaxed text-bad">
       {message}
