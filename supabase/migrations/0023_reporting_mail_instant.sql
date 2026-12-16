@@ -19,7 +19,7 @@ begin
   if p_url <> '' and p_url !~ '^https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec$' then
     raise exception 'Paste the Web app URL from Apps Script (starts with https://script.google.com/macros/s/ and ends with /exec).';
   end if;
-  update report_runner set mail_now_url = p_url;
+  update report_runner set mail_now_url = p_url where id = true;  -- Supabase blocks UPDATE without WHERE
 end $$;
 revoke all on function report_set_mail_now_url(text) from public;
 grant execute on function report_set_mail_now_url(text) to authenticated;
