@@ -100,6 +100,7 @@ export function ErrorBox({ error }: { error: unknown }) {
   const message = error instanceof Error ? error.message
     : o && typeof o === 'object' && typeof o.message === 'string'
       ? [o.message, typeof o.details === 'string' ? o.details : '', typeof o.hint === 'string' ? o.hint : ''].filter(Boolean).join(' · ')
+      : error && typeof error === 'object' ? (() => { try { return JSON.stringify(error); } catch { return 'Something went wrong. Please refresh and try again.'; } })()
       : String(error);
   return (
     <div className="rounded-lg border border-bad/25 bg-bad/5 p-3 text-[13px] leading-relaxed text-bad">

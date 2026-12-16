@@ -260,7 +260,13 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         ...common, source_url: f.url.trim(), source_tab: f.tab.trim(), client_share_pct: Number(f.share),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       });
-      if (isAdmin) await setStreamMembers(savedRow.id, who);
+      if (isAdmin) {
+        try { await setStreamMembers(savedRow.id, who); }
+        catch (x) {
+          const m = (x as { message?: string })?.message ?? String(x);
+          throw new Error(`Account saved ✅, but "Who can see" could not be updated: ${m}`);
+        }
+      }
       onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
     } catch (x) { setErr(x); } finally { setBusy(false); }
   }
