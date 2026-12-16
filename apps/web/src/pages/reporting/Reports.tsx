@@ -1,14 +1,14 @@
 import PageTitle from '@/core/PageTitle';
 import { useMemo, useState, type FormEvent } from 'react';
 import clsx from 'clsx';
-import { Download, Eye, Mail, Search } from 'lucide-react';
+import { Download, Eye, Mail, Search, Send } from 'lucide-react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Badge, Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { inr } from '@/lib/format';
 import {
-  downloadText, EMAIL_TEMPLATES, exportRows, fetchAllDestinations, fetchSchedules, fetchStreamsLite, rowsToCsv, saveSchedule,
+  downloadText, EMAIL_TEMPLATES, exportRows, fetchAllDestinations, fetchSchedules, fetchStreamsLite, requestSend, rowsToCsv, saveSchedule,
   type Destination, type EmailSchedule, type ExportRow, type StreamLite,
 } from '@/lib/reporting';
 
@@ -23,6 +23,8 @@ export default function Reports() {
   const streams = useQuery(fetchStreamsLite);
   const dests = useQuery(fetchAllDestinations);
   const schedules = useQuery(fetchSchedules);
+  const [sending, setSending] = useState('');
+  const [sendErr, setSendErr] = useState<unknown>(null);
   const [q, setQ] = useState('');
   const [view, setView] = useState<{ d: Destination; s: StreamLite } | null>(null);
   const [mail, setMail] = useState<{ d: Destination; s: StreamLite } | null>(null);
@@ -57,6 +59,7 @@ export default function Reports() {
           </label>
         </div>
 
+        {sendErr !== null && <div className="mb-3"><ErrorBox error={sendErr} /></div>}
         {dests.loading ? <Empty>Loading…</Empty> : list.length === 0 ? <Empty>No reports yet. Add a partner to an account first.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-left">
@@ -83,12 +86,19 @@ export default function Reports() {
                           : <span className="text-muted">off</span>}
                       </td>
                       <td className="py-2.5 pr-3 text-[13px] text-ink2">
-                        {e?.last_error ? <span className="text-bad">failed: {e.last_error}</span> : e?.last_sent_at ? `${e.last_period}` : '—'}
+                        {e?.send_now_at ? <span className="font-semibold text-warn">Sending… (within 5 min)</span>
+                          : e?.last_error ? <span className="text-bad">failed: {e.last_error}</span>
+                          : e?.last_sent_at ? <>{e.last_period} <span className="text-muted">· {new Date(e.last_sent_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></> : '—'}
                       </td>
                       <td className="whitespace-nowrap py-2.5 text-right">
                         <div className="flex justify-end gap-1.5">
                           <Button variant="ghost" className="!px-2.5 !py-1.5 !text-[13px]" onClick={() => setView({ d, s })}><Eye size={14} /> View CSV</Button>
                           <Button variant="ghost" className="!px-2.5 !py-1.5 !text-[13px]" onClick={() => setMail({ d, s })}><Mail size={14} /> Email</Button>
+                          <Button className="!px-2.5 !py-1.5 !text-[13px]" disabled={!e || !e.recipients.length || !!e.send_now_at || sending === e.id}
+                            title={!e || !e.recipients.length ? 'Set up the email first' : 'Email this report now'}
+                            onClick={async () => { if (!e) return; setSending(e.id); setSendErr(null); try { await requestSend(e.id); schedules.refetch(); } catch (x) { setSendErr(x); } finally { setSending(''); } }}>
+                            <Send size={14} /> Send now
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -212,7 +222,7 @@ function EmailModal({ sel, existing, onClose, onSaved }: {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <p className="text-[13.5px] text-ink2">{sel.s.client_name} · {sel.s.sub_account} → {sel.d.partner_name}</p>
         <label className="flex items-center gap-2 text-[14px] font-semibold text-navy">
-          <input type="checkbox" checked={Boolean(f.active)} onChange={(e) => set('active', e.target.checked)} /> Send this report automatically
+          <input type="checkbox" checked={Boolean(f.active)} onChange={(e) => set('active', e.target.checked)} /> Send this report automatically (daily by default, from the hourly runner)
         </label>
         <div><Label>SEND TO (COMMA SEPARATED)</Label><Input value={String(f.to)} onChange={(e) => set('to', e.target.value)} placeholder="ops@partner.com, reports@partner.com" /></div>
         <div><Label>CC (OPTIONAL)</Label><Input value={String(f.cc)} onChange={(e) => set('cc', e.target.value)} placeholder="krishna@parivestra.com" /></div>

@@ -18,8 +18,9 @@
  *        SUPABASE_URL   = https://<project>.supabase.co
  *        SUPABASE_ANON  = the anon / publishable key (same one the website uses)
  *        RUNNER_KEY     = from the website: Reporting → Setup → "Runner key" (admin only)
- *   3. Run installDailyTrigger once and allow access (it wakes up hourly; each account runs at its own
- *      run time from the Setup page). Run runNow to test every account right away.
+ *   3. Run installDailyTrigger once and allow access (Sheets + Gmail). It wakes up hourly: each account runs at
+ *      its own run time from the Setup page, and due vendor emails go out (daily by default). "Send now" on the
+ *      website is picked up within 5 minutes. Nothing else to run, ever. runNow tests every account right away.
  *
  * Vendor sheets: the runner owns one tab per vendor sheet (default "Parivestra report").
  * Each run rewrites the last DAYS_BACK days in that tab, so late corrections from the client flow through.
@@ -58,12 +59,16 @@ function runTestDates() { runAll_({ from: TEST_FROM, to: TEST_TO }); }
 function installDailyTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     var f = t.getHandlerFunction();
-    if (f === 'runAll_' || f === 'hourly_') ScriptApp.deleteTrigger(t);
+    if (f === 'runAll_' || f === 'hourly_' || f === 'sendNowCheck_') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('hourly_').timeBased().everyHours(1).create();
-  Logger.log('Hourly trigger installed. Each account runs at its own run time (India time).');
+  ScriptApp.newTrigger('sendNowCheck_').timeBased().everyMinutes(5).create();
+  Logger.log('Triggers installed: data + due emails every hour (each account at its own time), "Send now" emails every 5 minutes.');
 }
-function hourly_() { runAll_(); }
+function hourly_() { runAll_(); sendMails_(false); }
+function sendNowCheck_() { sendMails_(true); }
+/** Sends every email that is due now (or only the "Send now" ones). Safe to run any time: nothing is sent twice. */
+function sendEmailsNow() { sendMails_(false); }
 
 // ---------------------------------------------------------------------------
 
@@ -324,6 +329,39 @@ function writeVendor_(c, v, src, window) {
   if (all.length) sh.getRange(2, 1, all.length, width).setValues(all);
   sh.setFrozenRows(1);
   return out.length;
+}
+
+// --- emails (Reports → Email on the website) ---------------------------------
+
+function sendMails_(onlyRequested) {
+  var p = PropertiesService.getScriptProperties();
+  var cfg = { url: p.getProperty('SUPABASE_URL'), anon: p.getProperty('SUPABASE_ANON'), key: p.getProperty('RUNNER_KEY') };
+  if (!cfg.url || !cfg.anon || !cfg.key) throw new Error('Set SUPABASE_URL, SUPABASE_ANON and RUNNER_KEY in Script properties.');
+  var jobs = rpc_(cfg, 'report_mail_jobs_all', { p_key: cfg.key, p_only_requested: !!onlyRequested }) || [];
+  jobs.forEach(function (j) {
+    try {
+      var opts = { name: j.sender_name || 'Parivestra delivery team' };
+      if (j.cc && j.cc.length) opts.cc = j.cc.join(',');
+      if (j.attach_csv) opts.attachments = [Utilities.newBlob('\uFEFF' + mailCsv_(j.rows), 'text/csv', j.file_name)];
+      MailApp.sendEmail(j.to.join(','), j.subject, j.body, opts);
+      rpc_(cfg, 'report_mail_done_runner', { p_key: cfg.key, p_schedule: j.schedule_id, p_period: j.period, p_ok: true, p_rows: (j.rows || []).length, p_error: '' });
+      Logger.log('Email sent: ' + j.subject + ' → ' + j.to.join(', ') + (j.manual ? ' (Send now)' : ''));
+    } catch (e) {
+      try { rpc_(cfg, 'report_mail_done_runner', { p_key: cfg.key, p_schedule: j.schedule_id, p_period: j.period, p_ok: false, p_rows: 0, p_error: String(e.message || e) }); } catch (x) {}
+      Logger.log('Email FAILED: ' + j.subject + ': ' + e);
+    }
+  });
+  if (jobs.length || !onlyRequested) Logger.log(jobs.length + ' email(s) processed.');
+}
+
+function mailCsv_(rows) {
+  var head = ['Date', 'Tracking ID / PID', 'Orders', 'Order value', 'Partner commission', 'Partner %'];
+  var esc = function (v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  var lines = [head.join(',')];
+  (rows || []).forEach(function (r) {
+    lines.push([r.row_date, r.identifier, r.orders, r.sales, r.partner_commission, r.pass_pct].map(esc).join(','));
+  });
+  return lines.join('\n');
 }
 
 // --- helpers ---------------------------------------------------------------

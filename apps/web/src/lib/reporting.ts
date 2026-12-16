@@ -266,7 +266,7 @@ export interface EmailSchedule {
   id: string; destination_id: string; recipients: string[]; cc: string[];
   frequency: 'daily' | 'weekly' | 'monthly'; send_hour: number; weekday: number; month_day: number;
   subject: string; body: string; attach_csv: boolean; active: boolean; sender_name: string;
-  last_sent_at: string | null; last_period: string; last_error: string;
+  last_sent_at: string | null; last_period: string; last_error: string; send_now_at?: string | null;
 }
 /** The two mails vendors get today (shared by Krishna sir, 11 Dec 2026). */
 export const EMAIL_TEMPLATES = {
@@ -286,6 +286,9 @@ export const EMAIL_TEMPLATES = {
 
 export const fetchSchedules = async () =>
   unwrap(await supabase.from('report_email_schedules').select('*')) as EmailSchedule[];
+
+/** 'Send now': the runner picks it up within ~5 minutes and emails this report for its latest period. */
+export const requestSend = async (scheduleId: string) => { unwrap(await supabase.rpc('report_request_send', { p_schedule: scheduleId })); };
 
 export const saveSchedule = async (row: Partial<EmailSchedule> & { destination_id: string }) =>
   unwrap(await supabase.from('report_email_schedules').upsert(row, { onConflict: 'destination_id' }).select('id'));
