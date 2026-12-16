@@ -268,7 +268,12 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         }
       }
       onSaved(`${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}`);
-    } catch (x) { setErr(x); } finally { setBusy(false); }
+    } catch (x) {
+      const m = (x as { message?: string })?.message ?? '';
+      if (m.includes('report_streams_uq')) {
+        setErr(new Error(`"${f.client.trim()}${f.account.trim() ? ` · ${f.account.trim()}` : ''}" already exists. Close this and press Edit on that account's card, or give this one a different account name (e.g. "${f.account.trim() || 'Main'} 2").`));
+      } else setErr(x);
+    } finally { setBusy(false); }
   }
 
   const c = (k: keyof ColumnMap) => ({ value: cols[k] ?? '', onChange: (e: { target: { value: string } }) => setCols({ ...cols, [k]: e.target.value }) });
