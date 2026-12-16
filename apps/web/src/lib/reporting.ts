@@ -288,7 +288,18 @@ export const fetchSchedules = async () =>
   unwrap(await supabase.from('report_email_schedules').select('*')) as EmailSchedule[];
 
 /** 'Send now': the runner picks it up within ~5 minutes and emails this report for its latest period. */
-export const requestSend = async (scheduleId: string) => { unwrap(await supabase.rpc('report_request_send', { p_schedule: scheduleId })); };
+export const requestSend = async (scheduleId: string) => {
+  unwrap(await supabase.rpc('report_request_send', { p_schedule: scheduleId }));
+  // Instant: ping the runner's web-app link, which sends every queued "Send now" email right away.
+  // If the link is not set or fails, the runner's 5-minute check still sends it.
+  try {
+    const url = unwrap(await supabase.rpc('report_mail_now_url')) as string;
+    if (url) { await fetch(url, { method: 'POST', mode: 'no-cors', body: 'send-now' }); return 'instant' as const; }
+  } catch { /* backup check will send it */ }
+  return 'queued' as const;
+};
+export const mailNowUrl = async () => (unwrap(await supabase.rpc('report_mail_now_url')) as string) ?? '';
+export const setMailNowUrl = async (url: string) => { unwrap(await supabase.rpc('report_set_mail_now_url', { p_url: url })); };
 
 export const saveSchedule = async (row: Partial<EmailSchedule> & { destination_id: string }) =>
   unwrap(await supabase.from('report_email_schedules').upsert(row, { onConflict: 'destination_id' }).select('id'));

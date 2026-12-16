@@ -65,8 +65,8 @@ function installDailyTrigger() {
   ScriptApp.newTrigger('sendNowCheck_').timeBased().everyMinutes(5).create();
   Logger.log('Triggers installed: data + due emails every hour (each account at its own time), "Send now" emails every 5 minutes.');
 }
-function hourly_() { runAll_(); sendMails_(false); }
-function sendNowCheck_() { sendMails_(true); }
+function hourly_() { runAll_(); mailLocked_(false); }
+function sendNowCheck_() { mailLocked_(true); }
 /** Sends every email that is due now (or only the "Send now" ones). Safe to run any time: nothing is sent twice. */
 function sendEmailsNow() { sendMails_(false); }
 
@@ -332,6 +332,21 @@ function writeVendor_(c, v, src, window) {
 }
 
 // --- emails (Reports → Email on the website) ---------------------------------
+
+/**
+ * Instant "Send now": deploy this project as a Web app (Deploy → New deployment → Web app,
+ * Execute as: Me, Who has access: Anyone) and paste the /exec link on the website (Setup → Runner key).
+ * The link only sends emails already queued with "Send now" on the website; it holds no key.
+ */
+function doPost(e) { mailLocked_(true); return ContentService.createTextOutput('ok'); }
+function doGet(e) { return ContentService.createTextOutput('Parivestra runner is live.'); }
+
+/** One mail run at a time, so the instant link and the 5-minute check never send the same email twice. */
+function mailLocked_(onlyRequested) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try { sendMails_(onlyRequested); } finally { lock.releaseLock(); }
+}
 
 function sendMails_(onlyRequested) {
   var p = PropertiesService.getScriptProperties();

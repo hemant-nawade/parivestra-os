@@ -86,7 +86,7 @@ export default function Reports() {
                           : <span className="text-muted">off</span>}
                       </td>
                       <td className="py-2.5 pr-3 text-[13px] text-ink2">
-                        {e?.send_now_at ? <span className="font-semibold text-warn">Sending… (within 5 min)</span>
+                        {e?.send_now_at ? <span className="font-semibold text-warn">Sending…</span>
                           : e?.last_error ? <span className="text-bad">failed: {e.last_error}</span>
                           : e?.last_sent_at ? <>{e.last_period} <span className="text-muted">· {new Date(e.last_sent_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></> : '—'}
                       </td>
@@ -96,7 +96,13 @@ export default function Reports() {
                           <Button variant="ghost" className="!px-2.5 !py-1.5 !text-[13px]" onClick={() => setMail({ d, s })}><Mail size={14} /> Email</Button>
                           <Button className="!px-2.5 !py-1.5 !text-[13px]" disabled={!e || !e.recipients.length || !!e.send_now_at || sending === e.id}
                             title={!e || !e.recipients.length ? 'Set up the email first' : 'Email this report now'}
-                            onClick={async () => { if (!e) return; setSending(e.id); setSendErr(null); try { await requestSend(e.id); schedules.refetch(); } catch (x) { setSendErr(x); } finally { setSending(''); } }}>
+                            onClick={async () => {
+                              if (!e) return; setSending(e.id); setSendErr(null);
+                              try {
+                                await requestSend(e.id); schedules.refetch();
+                                [6000, 15000, 40000].forEach((ms) => setTimeout(() => schedules.refetch(), ms));
+                              } catch (x) { setSendErr(x); } finally { setSending(''); }
+                            }}>
                             <Send size={14} /> Send now
                           </Button>
                         </div>

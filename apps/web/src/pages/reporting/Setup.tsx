@@ -1,5 +1,5 @@
 import PageTitle from '@/core/PageTitle';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
@@ -9,7 +9,7 @@ import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { fetchActors } from '@/lib/core';
 import {
-  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, runnerKey, saveClient, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, runnerKey, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -468,6 +468,27 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
   );
 }
 
+/** Instant "Send now": the runner's Apps Script Web app URL (Deploy → New deployment → Web app). */
+function MailNowLink() {
+  const [url, setUrl] = useState('');
+  const [saved, setSaved] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  useEffect(() => { mailNowUrl().then((u) => { setUrl(u); setSaved(u); }).catch(setErr); }, []);
+  return (
+    <div className="mt-3 rounded-lg border border-line bg-canvas p-3">
+      <div className="text-[12px] font-semibold text-muted">INSTANT “SEND NOW” · runner Web app URL</div>
+      <p className="mt-1 text-[12.5px] text-ink2">In the runner: Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone) → copy the URL ending in /exec. Without it, “Send now” still goes within 5 minutes.</p>
+      <div className="mt-2 flex gap-2">
+        <input className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-[12.5px]" placeholder="https://script.google.com/macros/s/…/exec"
+          value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Button className="!py-1.5" disabled={url.trim() === (saved ?? '')} onClick={async () => { setErr(null); try { await setMailNowUrl(url.trim()); setSaved(url.trim()); } catch (x) { setErr(x); } }}>Save</Button>
+      </div>
+      {saved && url.trim() === saved && <div className="mt-1 text-[12px] font-semibold text-ok">Saved: “Send now” emails go at once.</div>}
+      {err !== null && <div className="mt-2"><ErrorBox error={err} /></div>}
+    </div>
+  );
+}
+
 function KeyModal({ onClose }: { onClose: () => void }) {
   const [key, setKey] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
@@ -485,6 +506,7 @@ function KeyModal({ onClose }: { onClose: () => void }) {
         {key ? <div className="mt-1 break-all font-mono text-[13px]">{key}</div>
           : <Button variant="ghost" className="mt-2 !py-1.5" onClick={async () => { try { setKey(await runnerKey()); } catch (x) { setErr(x); } }}>Show key</Button>}
       </div>
+      <MailNowLink />
     </Modal>
   );
 }
