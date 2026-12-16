@@ -230,7 +230,7 @@ function EmailModal({ sel, existing, onClose, onSaved }: {
           <div>
             <Label>HOW OFTEN</Label>
             <Select value={String(f.frequency)} onChange={(e) => set('frequency', e.target.value)}>
-              <option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option>
+              <option value="daily">Every day (recommended)</option><option value="weekly">Every week</option>
             </Select>
           </div>
           {f.frequency === 'weekly' && (

@@ -38,7 +38,7 @@ export const NAV: NavGroup[] = [
       { to: '/reporting/guide', label: 'Guide (Type 1–4)', icon: BookOpen, title: 'Reporting guide', subtitle: 'What Type 1–4 mean, how the money is split, and how to add a new account.', tech: 'Reporting · how it works' },
       { to: '/reporting/setup', label: 'Setup (client → vendor)', icon: Settings2, title: 'Setup: client → vendor', subtitle: 'Link a client sheet once, add each vendor with its unique IDs and %. Data goes to every vendor sheet by itself every day.', tech: 'Reporting · automatic runner' },
       { to: '/reporting/master', label: 'Master view', icon: Grid3x3, title: 'Master view', subtitle: 'Every demand account against every supply partner, down to the PID: what goes to whom today, this week and this month.', tech: 'Reporting · demand × supply' },
-      { to: '/reporting', label: 'Dashboard', icon: Workflow, title: 'Reporting dashboard', subtitle: 'Clients and vendors at a glance: yesterday, this week and this month, like the Business Snapshot sheet.', tech: 'Business snapshot' },
+      { to: '/reporting', label: 'Dashboard', icon: Workflow, title: 'Reporting dashboard', subtitle: 'Client se kitna aaya, vendors ko kitna gaya, hamare paas kitna: yesterday, last 7 days or this month, with a daily chart.', tech: 'Business snapshot' },
       { to: '/reporting/reports', label: 'Reports', icon: Mail, title: 'Reports', subtitle: 'View or download any partner’s report as CSV, and switch on email automation with a frequency.', tech: 'CSV + email automation' },
     ],
   },

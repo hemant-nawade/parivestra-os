@@ -398,5 +398,9 @@ const numify = <T extends object>(rows: T[]) =>
   rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && !k.endsWith('_name') && k !== 'vendor' ? Number(v) : v])) as T);
 export const fetchDashClients = async () =>
   numify(unwrap(await supabase.from('v_report_dash_clients').select('*').order('client_name').order('sub_account')) as DashClient[]);
+export interface DashDay { stream_id: string; row_date: string; gross: number; passed: number; ours: number; orders: number; sales: number }
+/** One row per account per day (this month + last month), same rows as the Reports CSV. */
+export const fetchDashDaily = async () =>
+  numify(unwrap(await supabase.from('v_report_dash_daily').select('*').order('row_date')) as DashDay[]);
 export const fetchDashVendors = async () =>
   numify(unwrap(await supabase.from('v_report_dash_vendors').select('*').order('passed_month', { ascending: false })) as DashVendor[]);
