@@ -298,6 +298,15 @@ export const requestSend = async (scheduleId: string) => {
   } catch { /* backup check will send it */ }
   return 'queued' as const;
 };
+/** "Run now" on Setup: mark the account, then wake the runner through its web-app link (5-minute check is the backup). */
+export const requestRun = async (streamId: string) => {
+  unwrap(await supabase.rpc('report_request_run', { p_stream: streamId }));
+  try {
+    const url = unwrap(await supabase.rpc('report_mail_now_url')) as string;
+    if (url) { await fetch(url, { method: 'POST', mode: 'no-cors', body: 'run-now' }); return 'instant' as const; }
+  } catch { /* the 5-minute check runs it */ }
+  return 'queued' as const;
+};
 export const mailNowUrl = async () => (unwrap(await supabase.rpc('report_mail_now_url')) as string) ?? '';
 export const setMailNowUrl = async (url: string) => { unwrap(await supabase.rpc('report_set_mail_now_url', { p_url: url })); };
 

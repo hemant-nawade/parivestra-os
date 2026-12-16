@@ -2,14 +2,14 @@ import PageTitle from '@/core/PageTitle';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Plus, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Play, Plus, XCircle } from 'lucide-react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { fetchActors } from '@/lib/core';
 import {
-  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, runnerKey, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestRun, runnerKey, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -41,6 +41,17 @@ export default function Setup() {
   const [showKey, setShowKey] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [saved, setSaved] = useState('');
+  const [running, setRunning] = useState<Record<string, string>>({});
+  async function runNow(c: SetupClient) {
+    if (c.af_app_id && !window.confirm('AppsFlyer allows us only 3 calls per app per day. Run this app now?')) return;
+    setErr(null);
+    try {
+      const how = await requestRun(c.id);
+      setRunning((r) => ({ ...r, [c.id]: how === 'instant' ? 'Running… (about 1 minute)' : 'Queued, runs within 5 minutes' }));
+      [20000, 45000, 90000, 180000].forEach((ms) => setTimeout(() => clients.refetch(), ms));
+      setTimeout(() => setRunning((r) => { const n = { ...r }; delete n[c.id]; return n; }), 180000);
+    } catch (x) { setErr(x); }
+  }
 
   const refresh = () => { clients.refetch(); vendors.refetch(); members.refetch(); };
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
@@ -111,7 +122,11 @@ export default function Setup() {
                   <Status status={c.last_run_status} at={c.last_run_at} error={c.last_run_error} />
                 </div>
               </div>
-              <div className="ml-auto flex gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                {running[c.id] && <span className="text-[12.5px] font-semibold text-warn">{running[c.id]}</span>}
+                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id]}
+                  title={c.live ? 'Run this account now (no need to open Apps Script)' : 'Switch the account on first'}
+                  onClick={() => runNow(c)}><Play size={14} /> Run now</Button>
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}><Pencil size={14} /> Edit</Button>
                 <Button className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditVendor({ client: c, vendor: null })}><Plus size={15} /> Add vendor</Button>
               </div>

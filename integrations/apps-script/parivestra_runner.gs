@@ -66,7 +66,7 @@ function installDailyTrigger() {
   Logger.log('Triggers installed: data + due emails every hour (each account at its own time), "Send now" emails every 5 minutes.');
 }
 function hourly_() { runAll_(); mailLocked_(false); }
-function sendNowCheck_() { mailLocked_(true); }
+function sendNowCheck_() { runRequested_(); mailLocked_(true); }
 /** Sends every email that is due now (or only the "Send now" ones). Safe to run any time: nothing is sent twice. */
 function sendEmailsNow() { sendMails_(false); }
 
@@ -81,6 +81,7 @@ function runAll_(forceWindow) {
   var todayKey = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
   p.getKeys().forEach(function (k) { if (k.indexOf('AFCALLS|') === 0 && k.slice(-10) !== todayKey) p.deleteProperty(k); });
   var window = (forceWindow && forceWindow.from) ? forceWindow : lastDays_(DAYS_BACK);
+  if (forceWindow && forceWindow.ids) clients = clients.filter(function (c) { return forceWindow.ids.indexOf(c.id) >= 0; });
   var runEverything = !!(forceWindow && (forceWindow.all || forceWindow.from));
   var hourNow = Number(Utilities.formatDate(new Date(), 'Asia/Kolkata', 'H'));
   if (!runEverything) {
@@ -338,8 +339,20 @@ function writeVendor_(c, v, src, window) {
  * Execute as: Me, Who has access: Anyone) and paste the /exec link on the website (Setup → Runner key).
  * The link only sends emails already queued with "Send now" on the website; it holds no key.
  */
-function doPost(e) { mailLocked_(true); return ContentService.createTextOutput('ok'); }
+function doPost(e) { runRequested_(); mailLocked_(true); return ContentService.createTextOutput('ok'); }
 function doGet(e) { return ContentService.createTextOutput('Parivestra runner is live.'); }
+
+/** "Run now" pressed on the website (Setup): run just those accounts, now. */
+function runRequested_() {
+  var lock = LockService.getUserLock();             // separate from the mail lock, so emails never wait for a run
+  if (!lock.tryLock(30000)) return;                 // another "Run now" is busy; the 5-minute check picks it up
+  try {
+    var p = PropertiesService.getScriptProperties();
+    var cfg = { url: p.getProperty('SUPABASE_URL'), anon: p.getProperty('SUPABASE_ANON'), key: p.getProperty('RUNNER_KEY') };
+    var ids = rpc_(cfg, 'report_take_run_requests', { p_key: cfg.key }) || [];
+    if (ids.length) { Logger.log('Run now: ' + ids.length + ' account(s).'); runAll_({ all: true, ids: ids }); }
+  } finally { lock.releaseLock(); }
+}
 
 /** One mail run at a time, so the instant link and the 5-minute check never send the same email twice. */
 function mailLocked_(onlyRequested) {

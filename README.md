@@ -41,6 +41,7 @@ supabase/
   migrations/0021_reporting_mail_in_runner.sql  Emails sent by the same runner for all accounts + "Send now" button
   migrations/0022_reporting_dashboard_daily.sql  Dashboard boxes + daily chart (from clients / to vendors / we keep); monthly emails → daily
   migrations/0023_reporting_mail_instant.sql  Instant "Send now" via the runner web-app link (5-min check stays as backup)
+  migrations/0024_reporting_run_now.sql  "Run now" button per account on Setup (runner web-app link; 5-min check as backup)
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -55,7 +56,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0023),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0024),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.
