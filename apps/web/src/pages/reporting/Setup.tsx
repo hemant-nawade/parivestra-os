@@ -8,7 +8,9 @@ import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
 import { useQuery } from '@/lib/useQuery';
 import { fetchActors } from '@/lib/core';
+import { inr } from '@/lib/format';
 import {
+  fetchDashClients, type DashClient,
   changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestRun, runnerKey, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
@@ -35,6 +37,7 @@ export default function Setup() {
   const members = useQuery(fetchStreamMembers);
   const people = useQuery(fetchActors);
   const clients = useQuery(fetchSetupClients);
+  const dash = useQuery(fetchDashClients);
   const vendors = useQuery(fetchSetupVendors);
   const [editClient, setEditClient] = useState<SetupClient | 'new' | null>(null);
   const [editVendor, setEditVendor] = useState<{ client: SetupClient; vendor: SetupVendor | null } | null>(null);
@@ -48,7 +51,7 @@ export default function Setup() {
     try {
       const how = await requestRun(c.id);
       setRunning((r) => ({ ...r, [c.id]: how === 'instant' ? 'Running… (about 1 minute)' : 'Queued, runs within 5 minutes' }));
-      [20000, 45000, 90000, 180000].forEach((ms) => setTimeout(() => clients.refetch(), ms));
+      [20000, 45000, 90000, 180000].forEach((ms) => setTimeout(() => { clients.refetch(); dash.refetch(); }, ms));
       setTimeout(() => setRunning((r) => { const n = { ...r }; delete n[c.id]; return n; }), 180000);
     } catch (x) { setErr(x); }
   }
@@ -132,6 +135,8 @@ export default function Setup() {
               </div>
             </div>
 
+            <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} />
+
             {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[720px] text-[13.5px]">
@@ -147,9 +152,9 @@ export default function Setup() {
                       <tr key={v.id} className={clsx('border-b border-line/60 align-top', !v.active && 'opacity-50')}>
                         <td className="py-2.5 pr-3 font-semibold">{v.partner_name}</td>
                         <td className="py-2.5 pr-3">
-                          <div className="flex max-w-[260px] flex-wrap gap-1">
-                            {v.identifiers.slice(0, 4).map((i) => <span key={i} className="rounded bg-soft px-1.5 py-0.5 font-mono text-[12px]">{i}</span>)}
-                            {v.identifiers.length > 4 && <span className="text-[12px] text-muted">+{v.identifiers.length - 4}</span>}
+                          <div className="flex max-w-[220px] items-center gap-1.5" title={v.identifiers.join('\n')}>
+                            {v.identifiers[0] && <span className="max-w-[140px] truncate rounded bg-soft px-1.5 py-0.5 font-mono text-[11.5px]">{v.identifiers[0]}</span>}
+                            {v.identifiers.length > 1 && <span className="whitespace-nowrap text-[11.5px] text-muted">{v.identifiers.length} IDs</span>}
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pr-3">
@@ -511,6 +516,26 @@ function MailNowLink() {
       </div>
       {saved && url.trim() === saved && <div className="mt-1 text-[12px] font-semibold text-ok">Saved: “Send now” emails go at once.</div>}
       {err !== null && <div className="mt-2"><ErrorBox error={err} /></div>}
+    </div>
+  );
+}
+
+/** Small card per account (Krishna sir, 16 Dec): how much comes to us and how much goes to vendors, this month. */
+function MoneyStrip({ d }: { d?: DashClient }) {
+  const cell = (label: string, v: number, tone = '') => (
+    <div className="rounded-lg bg-soft px-3 py-1.5">
+      <div className="text-[11px] font-medium text-muted">{label}</div>
+      <div className={clsx('text-[15px] font-bold tabular-nums', tone)}>{inr(v)}</div>
+    </div>
+  );
+  if (!d) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <span className="text-[12px] font-semibold text-muted">This month:</span>
+      {cell('From client', d.gross_month)}
+      {cell('To vendors', d.passed_month)}
+      {cell('We keep', d.ours_month, 'text-ok')}
+      <span className="text-[12px] text-muted">{d.data_till ? `data till ${new Date(`${d.data_till}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : 'no data yet'}</span>
     </div>
   );
 }
