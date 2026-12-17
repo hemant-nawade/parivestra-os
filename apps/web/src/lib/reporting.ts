@@ -56,7 +56,7 @@ export interface Run {
 export interface QcIssue { id: string; kind: string; identifier: string; detail: string; resolved: boolean; created_at: string; run_id: string | null }
 export interface CommissionChange { id: string; destination_id: string; old_pass_pct: number | null; new_pass_pct: number | null; reason: string; changed_at: string; changed_by: string | null }
 
-export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string }
+export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string; /** Excel tab to read (uploads) */ sheet_name?: string }
 
 const STREAM_COLS = 'id, client_name, sub_account, pipeline_type, source_label, source_url, how_it_runs, default_pass_pct, live, column_map, notes, updated_at';
 
@@ -135,6 +135,38 @@ export async function ingest(streamId: string, rows: Record<string, unknown>[], 
   return total;
 }
 
+// ── Upload: CSV or Excel ─────────────────────────────────────────────────────────────────────
+
+export interface FileSheet { name: string; rows: string[][] }
+
+const cellText = (v: unknown): string => {
+  if (v == null) return '';
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10);
+  return String(v).trim();
+};
+
+/** Reads a .csv or .xlsx file into sheets of text rows (dates as yyyy-mm-dd). */
+export async function readTableFile(file: File): Promise<FileSheet[]> {
+  if (/\.xlsx$/i.test(file.name)) {
+    const { default: readXlsx } = await import('read-excel-file/browser');
+    const sheets = (await readXlsx(file)) as unknown as { sheet: string; data: unknown[][] }[];
+    return sheets.map((x) => ({ name: x.sheet, rows: x.data.map((r) => r.map(cellText)) }));
+  }
+  if (/\.xls$/i.test(file.name)) throw new Error('Old .xls file: open it and "Save as" .xlsx or .csv, then upload.');
+  const p = parseCsv(await file.text());
+  return [{ name: file.name, rows: [p.header, ...p.rows] }];
+}
+
+/** Header row: the first of the top 20 rows that has the wanted heading, else the fullest of them. */
+export function findHeaderRow(rows: string[][], want?: string): number {
+  const w = (want ?? '').trim().toLowerCase();
+  const top = rows.slice(0, 20);
+  if (w) { const i = top.findIndex((r) => r.some((c) => c.trim().toLowerCase() === w)); if (i >= 0) return i; }
+  let best = 0, n = -1;
+  top.forEach((r, i) => { const k = r.filter((c) => c !== '').length; if (k > n) { n = k; best = i; } });
+  return best;
+}
+
 // ── CSV ─────────────────────────────────────────────────────────────────────────────────────
 
 /** Small CSV reader (quotes, commas and new lines inside quotes). Returns header + rows. */
@@ -174,8 +206,9 @@ export function toIsoDate(v: string): string | null {
     const y = m[3].length === 2 ? `20${m[3]}` : m[3];
     return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   }
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+  const d = new Date(s);   // 10-Dec-2026, Dec 10, 2026 … parsed as local time, so read local parts (not UTC)
+  return Number.isNaN(d.getTime()) ? null
+    : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /** Guess which column is which from header words (words are tried in order of preference). */

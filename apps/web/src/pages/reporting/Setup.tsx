@@ -2,7 +2,7 @@ import PageTitle from '@/core/PageTitle';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Play, Plus, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Play, Plus, Upload, XCircle } from 'lucide-react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
@@ -15,6 +15,7 @@ import {
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
+import UploadModal from './UploadModal';
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
@@ -45,6 +46,8 @@ export default function Setup() {
   const [err, setErr] = useState<unknown>(null);
   const [saved, setSaved] = useState('');
   const [running, setRunning] = useState<Record<string, string>>({});
+  const [uploadFor, setUploadFor] = useState<SetupClient | null>(null);
+  const [uploadMsg, setUploadMsg] = useState('');
   async function runNow(c: SetupClient) {
     if (c.af_app_id && !window.confirm('AppsFlyer allows us only 3 calls per app per day. Run this app now?')) return;
     setErr(null);
@@ -68,6 +71,12 @@ export default function Setup() {
     <div className="flex flex-col gap-4">
       <PageTitle to="/reporting/setup" />
       {(err ?? clients.error ?? vendors.error) != null && <ErrorBox error={err ?? clients.error ?? vendors.error} />}
+      {uploadMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok/10 px-4 py-2.5 text-[13.5px] font-semibold text-ok">
+          <CheckCircle2 size={16} /> Uploaded · {uploadMsg}
+          <button className="ml-auto text-[12.5px] font-semibold text-ok/80" onClick={() => setUploadMsg('')}>Close</button>
+        </div>
+      )}
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok/10 px-4 py-2.5 text-[14px] font-semibold text-ok">
           <CheckCircle2 size={16} /> Saved: {saved}
@@ -132,6 +141,8 @@ export default function Setup() {
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id]}
                   title={c.live ? 'Run this account now (no need to open Apps Script)' : 'Switch the account on first'}
                   onClick={() => runNow(c)}><Play size={14} /> Run now</Button>
+                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} title="Excel or CSV: client's daily report (WhatsApp) or a portal export"
+                  onClick={() => { setUploadMsg(''); setUploadFor(c); }}><Upload size={14} /> Upload file</Button>
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}><Pencil size={14} /> Edit</Button>
                 <Button className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditVendor({ client: c, vendor: null })}><Plus size={15} /> Add vendor</Button>
               </div>
@@ -201,6 +212,11 @@ export default function Setup() {
       {editClient && <ClientModal isAdmin={isAdmin} people={(people.data ?? []).filter((a) => a.kind === 'person')} access={(members.data ?? []).filter((m) => editClient !== 'new' && m.stream_id === editClient.id).map((m) => m.actor_id)} client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={(n) => { setEditClient(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={(n) => { setEditVendor(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
       {showKey && <KeyModal onClose={() => setShowKey(false)} />}
+      {uploadFor && <UploadModal open streamId={uploadFor.id} title={`${uploadFor.client_name}${uploadFor.sub_account ? ` · ${uploadFor.sub_account}` : ''}`}
+        savedMap={uploadFor.column_map ?? {}} savedRate={uploadFor.af_rate} onClose={() => setUploadFor(null)}
+        onDone={(r) => { const n = uploadFor; setUploadFor(null); refresh(); dash.refetch();
+          setUploadMsg(`${n.client_name}${n.sub_account ? ` · ${n.sub_account}` : ''}: ${r.rows_new} new rows loaded, ${r.rows_duplicate} already there${r.rows_unmapped ? `, ${r.rows_unmapped} with a vendor ID not added yet (add it under a vendor)` : ''}${r.rows_bad ? `, ${r.rows_bad} unreadable` : ''}.`);
+          window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
     </div>
   );
 }
@@ -225,7 +241,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   isAdmin: boolean; people: { id: string; display_name: string }[]; access: string[];
 }) {
   const [runHour, setRunHour] = useState(client?.run_hour ?? 9);
-  const [source, setSource] = useState<'sheet' | 'email' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : client?.email_query ? 'email' : 'sheet');
+  const [source, setSource] = useState<'sheet' | 'email' | 'upload' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : client?.email_query ? 'email' : client?.pipeline_type === 4 && !client.source_url ? 'upload' : 'sheet');
   const [mail, setMail] = useState({ query: client?.email_query ?? '', rate: client?.email_query && client.af_rate != null ? String(Number(client.af_rate)) : '' });
   const [af, setAf] = useState({
     app: client?.af_app_id ?? '', events: (client?.af_events ?? []).join(', '), campaigns: client?.af_campaigns || 'ALL',
@@ -234,6 +250,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   });
   const isAf = source === 'af';
   const isMail = source === 'email';
+  const isUpload = source === 'upload';
   const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
@@ -255,7 +272,10 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     setF((x) => ({ ...x, tab: p.tab || x.tab, share: String(p.share) }));
   }
 
-  const need = isAf ? {
+  const need = isUpload ? {
+    client: !f.client.trim(), share: !(Number(f.share) > 0 && Number(f.share) <= 100),
+    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, app: false, events: false, rate: false,
+  } : isAf ? {
     client: !f.client.trim(), app: !af.app.trim(), events: !af.events.trim(), rate: !(Number(af.rate) > 0),
     url: false, tab: false, filter: false, date: false, identifier: false, commission: false, share: false,
   } : {
@@ -275,7 +295,10 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     setBusy(true);
     try {
       const common = { client_name: f.client.trim(), sub_account: f.account.trim(), run_hour: runHour, ...(client ? {} : { live: true }) };
-      const savedRow = await saveClient(client?.id ?? null, isAf ? {
+      const savedRow = await saveClient(client?.id ?? null, isUpload ? {
+        ...common, pipeline_type: 4, source_url: '', source_tab: '', client_share_pct: Number(f.share),
+        ...(client?.email_query ? { email_query: '' } : {}),
+      } : isAf ? {
         ...common, pipeline_type: 3, client_share_pct: 100,
         af_app_id: af.app.trim(), af_events: af.events.split(',').map((x) => x.trim()).filter(Boolean),
         af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr, af_count_by: af.countBy,
@@ -324,10 +347,10 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         </div>
 
         <div className="flex gap-2">
-          {(['sheet', 'email', 'af'] as const).map((k) => (
+          {(['sheet', 'email', 'upload', 'af'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setSource(k)}
               className={clsx('flex-1 rounded-lg border px-3 py-2 text-[13.5px] font-semibold', source === k ? 'border-accent bg-accent/10 text-accent' : 'border-line text-ink2')}>
-              {k === 'sheet' ? 'Google Sheet' : k === 'email' ? 'Report comes by email' : 'AppsFlyer'}
+              {k === 'sheet' ? 'Google Sheet' : k === 'email' ? 'Report by email' : k === 'upload' ? 'Upload file (WhatsApp Excel)' : 'AppsFlyer'}
             </button>
           ))}
         </div>
@@ -357,7 +380,13 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           </div>
         )}
 
-        {!isAf && <>
+        {isUpload && (
+          <div className={step}>
+            <div className={stepTitle}>2. Upload file</div>
+            <p className="-mt-2 text-[12.5px] text-ink2">For reports that come on WhatsApp (Fundsbaba Excel …) or from a portal helper. Save this, then press <b>Upload file</b> on the account’s card: pick the file, choose the tab (e.g. Marketing Leads), the columns and the filter (e.g. Source = PARIV) once. Next time it remembers them.</p>
+          </div>
+        )}
+        {!isAf && !isUpload && <>
         {isMail ? (
         <div className={step}>
           <div className={stepTitle}>2. Report email</div>
@@ -411,7 +440,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         </>}
 
         <div className={step}>
-          <div className={stepTitle}>{isAf ? '3' : '4'}. When and who</div>
+          <div className={stepTitle}>{isAf || isUpload ? '3' : '4'}. When and who</div>
           <Field label="Run daily at (India time)" hint="Pick an hour after the client usually updates the sheet.">
             <Select value={runHour} onChange={(e) => setRunHour(Number(e.target.value))}>
               {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
