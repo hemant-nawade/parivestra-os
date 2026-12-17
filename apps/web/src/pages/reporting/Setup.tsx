@@ -259,7 +259,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   });
   const [cols, setCols] = useState<ColumnMap>({
     date: cm.date ?? '', identifier: cm.identifier ?? '', orders: cm.orders ?? '', sales: cm.sales ?? '',
-    commission: cm.commission ?? '', filter_col: cm.filter_col ?? '', filter_val: cm.filter_val ?? '',
+    commission: cm.commission ?? '', filter_col: cm.filter_col ?? '', filter_val: cm.filter_val ?? '', sheet_name: cm.sheet_name ?? '',
   });
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState<unknown>(null);
@@ -390,9 +390,12 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         {isMail ? (
         <div className={step}>
           <div className={stepTitle}>2. Report email</div>
-          <p className="-mt-2 text-[12.5px] text-ink2">For portals with a login or captcha (Zoho, UpPromote…): set a <b>daily scheduled export</b> there that emails a <b>CSV</b> to the Gmail that runs the script. The runner reads the newest matching email every day.</p>
+          <p className="-mt-2 text-[12.5px] text-ink2">For portals with a login or captcha (Zoho, UpPromote…): set a <b>daily scheduled export</b> (or ask the client to email the daily file) as <b>CSV or Excel</b> to the Gmail that runs the script. The runner reads the newest matching email every day.</p>
           <Field label="Gmail search" required missing={miss('url')} missingText="Tell the runner which email to read" hint='Same as the Gmail search box, e.g. from:noreply@zohoanalytics.com subject:"CPS Affiliates"'>
             <Input value={mail.query} onChange={(e) => setMail({ ...mail, query: e.target.value })} placeholder='from:… subject:"…"' />
+          </Field>
+          <Field label="Excel tab (only for Excel files)" hint="e.g. Marketing Leads. Empty = the biggest tab.">
+            <Input value={cols.sheet_name ?? ''} onChange={(e) => setCols({ ...cols, sheet_name: e.target.value })} placeholder="Marketing Leads" />
           </Field>
           <Field label="₹ per row / lead (only if the file has no commission column)" hint="e.g. Guvi pays a fixed amount per lead: put it here and leave Commission empty below.">
             <Input inputMode="decimal" value={mail.rate} onChange={(e) => setMail({ ...mail, rate: e.target.value })} placeholder="e.g. 500" />

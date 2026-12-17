@@ -357,14 +357,15 @@ function readEmail_(c, window) {
     t.getMessages().forEach(function (m) {
       m.getAttachments().forEach(function (a) {
         var name = a.getName() || '';
-        if (!/\.csv$/i.test(name) && a.getContentType() !== 'text/csv') return;
+        if (!/\.(csv|xlsx)$/i.test(name) && a.getContentType() !== 'text/csv') return;
         if (!best || m.getDate() > best.when) best = { when: m.getDate(), att: a, name: name, subject: m.getSubject() };
       });
     });
   });
   if (!best) throw new Error('No email with a CSV file in the last 10 days for: ' + c.email_query + '. Check the scheduled export, or the Gmail search on Setup.');
 
-  var table = Utilities.parseCsv(best.att.getDataAsString().replace(/^\uFEFF/, ''));
+  var table = /\.xlsx$/i.test(best.name) ? xlsxTable_(best.att, cols.sheet_name)
+    : Utilities.parseCsv(best.att.getDataAsString().replace(/^\uFEFF/, ''));
   var want = String(cols.date).trim().toLowerCase(), hr = -1;
   for (var i = 0; i < Math.min(15, table.length); i++) {
     if (table[i].some(function (h) { return String(h).trim().toLowerCase() === want; })) { hr = i; break; }
@@ -403,6 +404,26 @@ function readEmail_(c, window) {
   }
   Logger.log('  file: ' + best.name + ' (' + Utilities.formatDate(best.when, 'Asia/Kolkata', 'd MMM, h:mm a') + ')');
   return { header: header, rows: rows, ingest: ingest, idx: idx, dupes: dupes };
+}
+
+/**
+ * Excel attachment → rows. Needs the Drive service: Apps Script left menu → Services (+) → Drive API → Add.
+ * The file is turned into a temporary Google Sheet, read (the saved tab, else the biggest), then deleted.
+ */
+function xlsxTable_(blob, sheetName) {
+  if (typeof Drive === 'undefined') throw new Error('Excel in email: turn on the Drive service once (Apps Script → Services + → Drive API → Add).');
+  var f = Drive.Files.create({ name: 'parivestra-tmp-' + Date.now(), mimeType: MimeType.GOOGLE_SHEETS }, blob.copyBlob());
+  try {
+    var ss = SpreadsheetApp.openById(f.id), tz = ss.getSpreadsheetTimeZone();
+    var sheets = ss.getSheets(), sh = null;
+    if (sheetName) sh = ss.getSheetByName(sheetName);
+    if (!sh) sh = sheets.sort(function (a, b) { return b.getLastRow() - a.getLastRow(); })[0];
+    return sh.getDataRange().getValues().map(function (r) {
+      return r.map(function (v) { return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v == null ? '' : v).trim(); });
+    });
+  } finally {
+    try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {}
+  }
 }
 
 /** Dates as exports write them: 2026-12-10, 10/12/2026, 10-Dec-2026, Dec 10, 2026. */
