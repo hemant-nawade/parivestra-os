@@ -63,7 +63,7 @@ export default function Setup() {
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
 
   // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
-  const list = (clients.data ?? []).filter((c) => c.source_tab || c.af_app_id || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
+  const list = (clients.data ?? []).filter((c) => c.source_tab || c.af_app_id || c.email_query || c.source_label === 'upload' || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
     .sort((a, b) => Number(b.live) - Number(a.live));
   const rest = (clients.data ?? []).filter((c) => !list.includes(c));
 
@@ -124,6 +124,8 @@ export default function Setup() {
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
                   {c.af_app_id
                     ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b> · paid event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ')}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event</span>
+                    : c.source_label === 'upload'
+                    ? <span>Data by <b>Upload file</b> (Excel / CSV){c.column_map?.filter_col ? <> · only rows where <b>{c.column_map.filter_col} = {c.column_map.filter_val}</b></> : null}</span>
                     : c.email_query
                     ? <span>Report by email · Gmail search <b className="font-mono">{c.email_query}</b>{c.af_rate != null && <> · <b>₹{Number(c.af_rate)}</b> per row</>}</span>
                     : c.source_url
@@ -138,7 +140,7 @@ export default function Setup() {
               </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {running[c.id] && <span className="text-[12.5px] font-semibold text-warn">{running[c.id]}</span>}
-                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id]}
+                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id] || c.source_label === 'upload'}
                   title={c.live ? 'Run this account now (no need to open Apps Script)' : 'Switch the account on first'}
                   onClick={() => runNow(c)}><Play size={14} /> Run now</Button>
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} title="Excel or CSV: client's daily report (WhatsApp) or a portal export"
@@ -241,7 +243,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   isAdmin: boolean; people: { id: string; display_name: string }[]; access: string[];
 }) {
   const [runHour, setRunHour] = useState(client?.run_hour ?? 9);
-  const [source, setSource] = useState<'sheet' | 'email' | 'upload' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : client?.email_query ? 'email' : client?.pipeline_type === 4 && !client.source_url ? 'upload' : 'sheet');
+  const [source, setSource] = useState<'sheet' | 'email' | 'upload' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : client?.email_query ? 'email' : client?.source_label === 'upload' ? 'upload' : 'sheet');
   const [mail, setMail] = useState({ query: client?.email_query ?? '', rate: client?.email_query && client.af_rate != null ? String(Number(client.af_rate)) : '' });
   const [af, setAf] = useState({
     app: client?.af_app_id ?? '', events: (client?.af_events ?? []).join(', '), campaigns: client?.af_campaigns || 'ALL',
@@ -296,7 +298,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     try {
       const common = { client_name: f.client.trim(), sub_account: f.account.trim(), run_hour: runHour, ...(client ? {} : { live: true }) };
       const savedRow = await saveClient(client?.id ?? null, isUpload ? {
-        ...common, pipeline_type: 4, source_url: '', source_tab: '', client_share_pct: Number(f.share),
+        ...common, pipeline_type: 4, source_url: '', source_tab: '', source_label: 'upload', client_share_pct: Number(f.share),
         ...(client?.email_query ? { email_query: '' } : {}),
       } : isAf ? {
         ...common, pipeline_type: 3, client_share_pct: 100,
@@ -305,11 +307,12 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         af_rate: Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
       } : isMail ? {
         ...common, pipeline_type: 1, source_url: '', source_tab: '', email_query: mail.query.trim(), client_share_pct: Number(f.share),
+        ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
         af_app_id: '', af_rate: mail.rate === '' ? null : Number(mail.rate),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       } : {
         ...common, source_url: f.url.trim(), source_tab: f.tab.trim(), client_share_pct: Number(f.share),
-        ...(client?.email_query ? { email_query: '' } : {}),
+        ...(client?.email_query ? { email_query: '' } : {}), ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       });
       if (isAdmin) {

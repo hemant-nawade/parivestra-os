@@ -378,6 +378,8 @@ export interface SetupClient {
   last_run_at: string | null; last_run_status: string; last_run_error: string;
   /** Gmail search for 'Email attachment' accounts (0025); missing before that migration */
   email_query?: string;
+  /** 'upload' = data comes only by Upload file (WhatsApp Excel, portal helper) */
+  source_label?: string;
 }
 export interface SetupVendor {
   id: string; stream_id: string; partner_name: string; identifiers: string[]; pass_pct: number | null;
@@ -388,7 +390,7 @@ export interface SetupVendor {
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
     // never '*': the ingest token column is secret and not readable by users
-    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query, source_label')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>
