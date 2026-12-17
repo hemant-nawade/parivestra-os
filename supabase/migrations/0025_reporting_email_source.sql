@@ -29,3 +29,6 @@ begin
     from report_streams s
     where s.live and (s.source_url <> '' or s.af_app_id <> '' or s.email_query <> '')), '[]'::jsonb);
 end $$;
+
+-- report_streams has column-level SELECT (the ingest token stays secret): open the new columns
+grant select (email_query, run_now_at) on report_streams to authenticated;

@@ -354,7 +354,8 @@ export interface SetupVendor {
 
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
-    .select('*')
+    // never '*': the ingest token column is secret and not readable by users
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>
