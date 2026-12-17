@@ -3,7 +3,7 @@ import { ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { inr } from '@/lib/format';
 import {
-  findHeaderRow, guessColumns, ingest, readTableFile, saveClient, toIngestRows, updateStream,
+  findHeaderRow, guessColumns, ingest, readTableFile, saveClient, toIngestRows, toIsoDate, updateStream,
   type ColumnMap, type FileSheet, type IngestResult,
 } from '@/lib/reporting';
 
@@ -13,7 +13,7 @@ import {
  * Column choice, Excel tab, filter and ₹ per row are saved, so tomorrow it is: pick file → Load.
  */
 const FIELDS: [keyof ColumnMap, string, boolean][] = [
-  ['date', 'Date', true], ['identifier', 'Vendor ID (username / tracking ID / sub-source)', true],
+  ['date', 'Date (empty = one date for all rows)', false], ['identifier', 'Vendor ID (username / tracking ID / sub-source)', true],
   ['commission', 'Commission (₹)', false], ['orders', 'Orders / leads (empty = 1 per row)', false], ['sales', 'Order value / loan amount (optional)', false],
 ];
 
@@ -26,6 +26,9 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
   const [sheet, setSheet] = useState('');
   const [map, setMap] = useState<ColumnMap>({ date: '', identifier: '', orders: '', sales: '', commission: '' });
   const [rate, setRate] = useState(savedRate == null ? '' : String(Number(savedRate)));
+  // File without a date column (e.g. a daily WhatsApp Excel): every row gets this date
+  const yesterday = (() => { const d = new Date(Date.now() + 5.5 * 3600e3 - 86400e3); return d.toISOString().slice(0, 10); })();
+  const [oneDate, setOneDate] = useState(yesterday);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
 
@@ -39,7 +42,19 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
     const has = (c?: string) => !!c && h.some((x) => x.trim().toLowerCase() === c.trim().toLowerCase());
     const exact = (c?: string) => h.find((x) => x.trim().toLowerCase() === (c ?? '').trim().toLowerCase()) ?? '';
     const g = guessColumns(h);
-    const keep = (k: 'date' | 'identifier' | 'orders' | 'sales' | 'commission') => (has(savedMap[k]) ? exact(savedMap[k]) : g[k] ?? '');
+    // Only trust a guess if the column's values look right (a "Source" column is not a date or an amount)
+    const hi = findHeaderRow(s.rows, savedMap.date), sample = s.rows.slice(hi + 1, hi + 30);
+    const col = (name: string) => sample.map((r) => r[h.indexOf(name)] ?? '').filter((v) => v !== '');
+    const looks = (k: string, name: string) => {
+      if (!name) return false;
+      const v = col(name);
+      if (!v.length) return false;
+      if (k === 'date') return v.every((x) => /^(20\d\d)-\d{2}-\d{2}$/.test(toIsoDate(x) ?? ''));
+      if (k === 'identifier') return true;
+      return v.every((x) => /^[₹\s]*-?[\d,]+(\.\d+)?\s*$/.test(x));
+    };
+    const keep = (k: 'date' | 'identifier' | 'orders' | 'sales' | 'commission') =>
+      has(savedMap[k]) ? exact(savedMap[k]) : (looks(k, g[k] ?? '') ? g[k] ?? '' : '');
     setMap({
       date: keep('date'), identifier: keep('identifier'), orders: keep('orders'), sales: keep('sales'), commission: keep('commission'),
       filter_col: has(savedMap.filter_col) ? exact(savedMap.filter_col) : '', filter_val: savedMap.filter_val ?? '',
@@ -60,15 +75,18 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
   }
 
   const r = Number(rate);
+  const okDate = (d: unknown) => /^(20\d\d)-\d{2}-\d{2}$/.test(String(d));   // real dates only (not amounts)
   const rows = cur ? toIngestRows(header, body, map, { col: map.filter_col ?? '', value: map.filter_val ?? '' })
-    .filter((x) => x.date && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)))
+    .map((x) => (map.date ? x : { ...x, date: oneDate }))
+    .filter((x) => okDate(x.date))
     .map((x) => (map.commission ? x : { ...x, commission: String(Math.round((Number(x.orders) || 1) * (r || 0) * 100) / 100) })) : [];
   const total = rows.reduce((a, x) => a + (Number(String(x.commission).replace(/[^0-9.-]/g, '')) || 0), 0);
   const dates = rows.map((x) => String(x.date)).sort();
 
   async function load() {
     if (!cur) return;
-    if (!map.date || !map.identifier) { setErr(new Error('Pick the Date and Vendor ID columns.')); return; }
+    if (!map.identifier) { setErr(new Error('Pick the Vendor ID column.')); return; }
+    if (!map.date && !okDate(oneDate)) { setErr(new Error('Pick the Date column, or the date for all rows.')); return; }
     if (!map.commission && !(r > 0)) { setErr(new Error('Pick the Commission column, or type ₹ per row / lead.')); return; }
     if (!rows.length) { setErr(new Error('No rows left. Check the filter (e.g. Source = PARIV) and the Date column.')); return; }
     setBusy(true); setErr(null);
@@ -108,6 +126,9 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
                   </Select>
                 </div>
               ))}
+              {!map.date && (
+                <div><Label>DATE FOR ALL ROWS *</Label><Input type="date" value={oneDate} onChange={(e) => setOneDate(e.target.value)} /></div>
+              )}
               {!map.commission && (
                 <div><Label>₹ PER ROW / LEAD *</Label><Input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 500" /></div>
               )}
