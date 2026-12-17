@@ -41,6 +41,7 @@ var MAX_MINUTES = 5;      // Apps Script stops at 6 min; we stop cleanly before 
 // AppsFlyer bans IPs that send too many requests, so each app is called at most AF_MAX_CALLS_PER_DAY times a day.
 var AF_URL = 'https://hq1.appsflyer.com/api/agg-data/export/app/';
 var AF_MAX_CALLS_PER_DAY = 3;
+var EMAIL_DAYS_BACK = 7;            // email reports: re-read the last 7 days each run (statuses can change)
 
 function runNow() { runAll_({ all: true }); }   // every account now, whatever its run time
 
@@ -96,6 +97,11 @@ function runAll_(forceWindow) {
       if (c.af) {
         src = readAppsFlyer_(c, window);
         rpc_(cfg, 'report_replace_window', { p_key: cfg.key, p_stream: c.id, p_from: window.from, p_to: window.to });
+      } else if (c.email_query) {
+        var ew = (forceWindow && forceWindow.from) ? window : lastDays_(EMAIL_DAYS_BACK);
+        src = readEmail_(c, ew);
+        rpc_(cfg, 'report_replace_window', { p_key: cfg.key, p_stream: c.id, p_from: ew.from, p_to: ew.to });
+        src.window = ew;
       } else {
         src = readClient_(c, window);
       }
@@ -118,7 +124,7 @@ function runAll_(forceWindow) {
       if (!v.sheet_url) return;                        // vendor without a sheet: email / CSV only
       try {
         if (v.pct === null || v.pct === undefined) throw new Error('Vendor % is not set');
-        var n = writeVendor_(c, v, src, window);
+        var n = writeVendor_(c, v, src, src.window || window);
         done_(cfg, null, v.id, 'ok', n, '');
         Logger.log('  → ' + v.name + ': ' + n + ' row(s) written.');
       } catch (e) {
@@ -330,6 +336,84 @@ function writeVendor_(c, v, src, window) {
   if (all.length) sh.getRange(2, 1, all.length, width).setValues(all);
   sh.setFrozenRows(1);
   return out.length;
+}
+
+// --- client report that arrives by email (Zoho / UpPromote scheduled export) ---
+
+/**
+ * Finds the newest email in this account's Gmail that matches the account's "Gmail search"
+ * (set on the website), reads its CSV attachment and returns rows like a client sheet.
+ * If the file has no commission column, ₹ per row (Setup) × orders is used.
+ */
+function readEmail_(c, window) {
+  var cols = c.columns || {};
+  if (!cols.date || !cols.identifier) throw new Error('Columns not set (date, unique ID). Fill them on the Setup page.');
+  var rate = Number(c.rate || 0);
+  if (!cols.commission && !(rate > 0)) throw new Error('Set the commission column, or ₹ per row, on the Setup page.');
+
+  var threads = GmailApp.search(c.email_query + ' has:attachment newer_than:10d', 0, 20);
+  var best = null;
+  threads.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      m.getAttachments().forEach(function (a) {
+        var name = a.getName() || '';
+        if (!/\.csv$/i.test(name) && a.getContentType() !== 'text/csv') return;
+        if (!best || m.getDate() > best.when) best = { when: m.getDate(), att: a, name: name, subject: m.getSubject() };
+      });
+    });
+  });
+  if (!best) throw new Error('No email with a CSV file in the last 10 days for: ' + c.email_query + '. Check the scheduled export, or the Gmail search on Setup.');
+
+  var table = Utilities.parseCsv(best.att.getDataAsString().replace(/^\uFEFF/, ''));
+  var want = String(cols.date).trim().toLowerCase(), hr = -1;
+  for (var i = 0; i < Math.min(15, table.length); i++) {
+    if (table[i].some(function (h) { return String(h).trim().toLowerCase() === want; })) { hr = i; break; }
+  }
+  if (hr < 0) throw new Error('Column "' + cols.date + '" not found in ' + best.name + ' (from "' + best.subject + '")');
+  var header = table[hr].map(function (h) { return String(h).trim(); });
+  var idx = {
+    date: col_(header, cols.date), id: col_(header, cols.identifier),
+    comm: cols.commission ? col_(header, cols.commission) : -1,
+    sales: cols.sales ? col_(header, cols.sales) : -1, orders: cols.orders ? col_(header, cols.orders) : -1,
+    filter: cols.filter_col ? col_(header, cols.filter_col) : -1
+  };
+  if (idx.id < 0) throw new Error('Column "' + cols.identifier + '" not found in ' + best.name);
+  if (cols.commission && idx.comm < 0) throw new Error('Column "' + cols.commission + '" not found in ' + best.name);
+  var addComm = idx.comm < 0;
+  if (addComm) { header.push('Commission (Rs)'); idx.comm = header.length - 1; }
+  var fv = String(cols.filter_val || '').trim().toLowerCase();
+
+  var rows = [], ingest = [], seen = {}, dupes = 0;
+  for (var r = hr + 1; r < table.length; r++) {
+    var row = table[r].slice(0, header.length - (addComm ? 1 : 0));
+    if (idx.filter >= 0 && fv && String(row[idx.filter]).trim().toLowerCase() !== fv) continue;
+    var d = anyDate_(row[idx.date]);
+    if (!d || d < window.from || d > window.to) continue;
+    var key = row.join('\u0001');
+    if (seen[key]) { dupes++; continue; }
+    seen[key] = true;
+    var orders = idx.orders >= 0 ? num_(row[idx.orders]) : 1;
+    var comm = addComm ? Math.round(orders * rate * 100) / 100 : num_(row[idx.comm]);
+    if (addComm) row.push(comm);
+    row[idx.date] = d;                                  // vendor sheet gets a clean date (yyyy-mm-dd)
+    var id = cleanId_(row[idx.id]);
+    rows.push({ raw: row, date: d, id: id });
+    ingest.push({ date: d, identifier: id, orders: String(orders),
+      sales: idx.sales >= 0 ? String(row[idx.sales]) : '0', commission: String(comm) });
+  }
+  Logger.log('  file: ' + best.name + ' (' + Utilities.formatDate(best.when, 'Asia/Kolkata', 'd MMM, h:mm a') + ')');
+  return { header: header, rows: rows, ingest: ingest, idx: idx, dupes: dupes };
+}
+
+/** Dates as exports write them: 2026-12-10, 10/12/2026, 10-Dec-2026, Dec 10, 2026. */
+function anyDate_(v) {
+  var d = isoDate_(v);
+  if (d) return d;
+  var s = String(v || '').trim(), m;
+  var mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  if ((m = s.match(/^(\d{1,2})[\s\-\/]([A-Za-z]{3})[A-Za-z]*[\s\-\/,]+(\d{4})/)) && mon[m[2].toLowerCase()]) return m[3] + '-' + pad_(mon[m[2].toLowerCase()]) + '-' + pad_(m[1]);
+  if ((m = s.match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/)) && mon[m[1].toLowerCase()]) return m[3] + '-' + pad_(mon[m[1].toLowerCase()]) + '-' + pad_(m[2]);
+  return null;
 }
 
 // --- emails (Reports → Email on the website) ---------------------------------

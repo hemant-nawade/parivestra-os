@@ -115,6 +115,8 @@ export default function Setup() {
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
                   {c.af_app_id
                     ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b> · paid event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ')}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event</span>
+                    : c.email_query
+                    ? <span>Report by email · Gmail search <b className="font-mono">{c.email_query}</b>{c.af_rate != null && <> · <b>₹{Number(c.af_rate)}</b> per row</>}</span>
                     : c.source_url
                     ? <a href={c.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent">{shortUrl(c.source_url)} <ExternalLink size={12} /></a>
                     : <span className="text-warn">No client sheet link</span>}
@@ -223,13 +225,15 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   isAdmin: boolean; people: { id: string; display_name: string }[]; access: string[];
 }) {
   const [runHour, setRunHour] = useState(client?.run_hour ?? 9);
-  const [source, setSource] = useState<'sheet' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : 'sheet');
+  const [source, setSource] = useState<'sheet' | 'email' | 'af'>(client?.af_app_id || client?.pipeline_type === 3 ? 'af' : client?.email_query ? 'email' : 'sheet');
+  const [mail, setMail] = useState({ query: client?.email_query ?? '', rate: client?.email_query && client.af_rate != null ? String(Number(client.af_rate)) : '' });
   const [af, setAf] = useState({
     app: client?.af_app_id ?? '', events: (client?.af_events ?? []).join(', '), campaigns: client?.af_campaigns || 'ALL',
     reattr: client?.af_reattr ?? false, countBy: client?.af_count_by ?? 'event_counter',
     rate: client?.af_rate == null ? '' : String(Number(client.af_rate)), sales: client?.af_sales_rate == null ? '' : String(Number(client.af_sales_rate)),
   });
   const isAf = source === 'af';
+  const isMail = source === 'email';
   const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
@@ -255,9 +259,9 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     client: !f.client.trim(), app: !af.app.trim(), events: !af.events.trim(), rate: !(Number(af.rate) > 0),
     url: false, tab: false, filter: false, date: false, identifier: false, commission: false, share: false,
   } : {
-    client: !f.client.trim(), url: !SHEET_URL.test(f.url.trim()), tab: !f.tab.trim(),
+    client: !f.client.trim(), url: isMail ? !mail.query.trim() : !SHEET_URL.test(f.url.trim()), tab: isMail ? false : !f.tab.trim(),
     filter: !!cols.filter_col?.trim() !== !!cols.filter_val?.trim(),
-    date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: !cols.commission.trim(),
+    date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: isMail ? (!cols.commission.trim() && !(Number(mail.rate) > 0)) : !cols.commission.trim(),
     share: !(Number(f.share) > 0 && Number(f.share) <= 100), app: false, events: false, rate: false,
   };
   const missing = Object.values(need).filter(Boolean).length;
@@ -276,8 +280,13 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         af_app_id: af.app.trim(), af_events: af.events.split(',').map((x) => x.trim()).filter(Boolean),
         af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr, af_count_by: af.countBy,
         af_rate: Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
+      } : isMail ? {
+        ...common, pipeline_type: 1, source_url: '', source_tab: '', email_query: mail.query.trim(), client_share_pct: Number(f.share),
+        af_app_id: '', af_rate: mail.rate === '' ? null : Number(mail.rate),
+        column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       } : {
         ...common, source_url: f.url.trim(), source_tab: f.tab.trim(), client_share_pct: Number(f.share),
+        ...(client?.email_query ? { email_query: '' } : {}),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       });
       if (isAdmin) {
@@ -315,10 +324,10 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         </div>
 
         <div className="flex gap-2">
-          {(['sheet', 'af'] as const).map((k) => (
+          {(['sheet', 'email', 'af'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setSource(k)}
               className={clsx('flex-1 rounded-lg border px-3 py-2 text-[13.5px] font-semibold', source === k ? 'border-accent bg-accent/10 text-accent' : 'border-line text-ink2')}>
-              {k === 'sheet' ? 'Data comes from a Google Sheet' : 'Data comes from AppsFlyer'}
+              {k === 'sheet' ? 'Google Sheet' : k === 'email' ? 'Report comes by email' : 'AppsFlyer'}
             </button>
           ))}
         </div>
@@ -349,6 +358,18 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         )}
 
         {!isAf && <>
+        {isMail ? (
+        <div className={step}>
+          <div className={stepTitle}>2. Report email</div>
+          <p className="-mt-2 text-[12.5px] text-ink2">For portals with a login or captcha (Zoho, UpPromote…): set a <b>daily scheduled export</b> there that emails a <b>CSV</b> to the Gmail that runs the script. The runner reads the newest matching email every day.</p>
+          <Field label="Gmail search" required missing={miss('url')} missingText="Tell the runner which email to read" hint='Same as the Gmail search box, e.g. from:noreply@zohoanalytics.com subject:"CPS Affiliates"'>
+            <Input value={mail.query} onChange={(e) => setMail({ ...mail, query: e.target.value })} placeholder='from:… subject:"…"' />
+          </Field>
+          <Field label="₹ per row / lead (only if the file has no commission column)" hint="e.g. Guvi pays a fixed amount per lead: put it here and leave Commission empty below.">
+            <Input inputMode="decimal" value={mail.rate} onChange={(e) => setMail({ ...mail, rate: e.target.value })} placeholder="e.g. 500" />
+          </Field>
+        </div>
+        ) : (
         <div className={step}>
           <div className={stepTitle}>2. Client sheet</div>
           <Field label="Sheet link" required missing={miss('url')} missingText="Paste a docs.google.com/spreadsheets link" hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
@@ -358,10 +379,11 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
             <Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} />
           </Field>
         </div>
+        )}
 
         <div className={step}>
-          <div className={stepTitle}>3. Columns in that tab</div>
-          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading from <b>row 1</b> of the tab, exactly as written. Capitals don’t matter.</p>
+          <div className={stepTitle}>3. Columns in {isMail ? 'the file' : 'that tab'}</div>
+          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading {isMail ? 'from the file’s header row' : <>from <b>row 1</b> of the tab</>}, exactly as written. Capitals don’t matter.</p>
           <div>
             <Label>Shortcut for a sheet we already know</Label>
             <Select defaultValue="" onChange={(e) => preset(e.target.value)}>
@@ -372,7 +394,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date column" required missing={miss('date')}><Input {...c('date')} /></Field>
             <Field label="Unique ID column" required missing={miss('identifier')} hint="Username / click ID / tracking ID"><Input {...c('identifier')} /></Field>
-            <Field label="Commission column" required missing={miss('commission')}><Input {...c('commission')} /></Field>
+            <Field label="Commission column" required={!isMail} missing={miss('commission')} missingText={isMail ? 'Type the commission column, or ₹ per row above' : undefined}><Input {...c('commission')} /></Field>
             <Field label="Sales column" hint="Optional"><Input {...c('sales')} /></Field>
             <Field label="Orders column" hint="Optional. Empty = each row is 1 order"><Input {...c('orders')} /></Field>
           </div>
