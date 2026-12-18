@@ -11,7 +11,7 @@ import { fetchActors } from '@/lib/core';
 import { inr } from '@/lib/format';
 import {
   fetchDashClients, type DashClient,
-  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestRun, runnerKey, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -125,7 +125,7 @@ export default function Setup() {
                   {c.af_app_id
                     ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b> · paid event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ')}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event</span>
                     : c.source_label === 'upload'
-                    ? <span>Data by <b>Upload file</b> (Excel / CSV){c.column_map?.filter_col ? <> · only rows where <b>{c.column_map.filter_col} = {c.column_map.filter_val}</b></> : null}</span>
+                    ? <span>Data by <b>Upload file</b> / portal helper{c.sales_commission_pct != null && <> · commission = <b>{Number(c.sales_commission_pct)}% of sales</b></>}{c.column_map?.filter_col ? <> · only rows where <b>{c.column_map.filter_col} = {c.column_map.filter_val}</b></> : null}</span>
                     : c.email_query
                     ? <span>Report by email · Gmail search <b className="font-mono">{c.email_query}</b>{c.af_rate != null && <> · <b>₹{Number(c.af_rate)}</b> per row</>}</span>
                     : c.source_url
@@ -253,6 +253,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   const isAf = source === 'af';
   const isMail = source === 'email';
   const isUpload = source === 'upload';
+  const [salesPct, setSalesPctF] = useState(client?.sales_commission_pct != null ? String(Number(client.sales_commission_pct)) : '');
   const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
@@ -315,6 +316,11 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         ...(client?.email_query ? { email_query: '' } : {}), ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       });
+      const sp = salesPct.trim() === '' ? null : Number(salesPct);
+      if (!isAf && sp !== (client?.sales_commission_pct != null ? Number(client.sales_commission_pct) : null)) {
+        if (sp !== null && !(sp > 0 && sp <= 100)) throw new Error('Commission % of sales must be between 0 and 100.');
+        await setSalesPct(savedRow.id, sp);
+      }
       if (isAdmin) {
         try { await setStreamMembers(savedRow.id, who); }
         catch (x) {
@@ -347,6 +353,11 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           {!isAf && <Field label="Client gives us (%)" required missing={miss('share')} hint="Our share of the commission in this sheet. Hypd = 70.">
             <Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} />
           </Field>}
+          {!isAf && (
+            <Field label="Commission = % of sales (only if the file has no commission)" hint="e.g. Hypd Storefront (UpPromote) shows commission ₹0: put Hypd's % here. Rows already loaded get fixed too.">
+              <Input inputMode="decimal" value={salesPct} onChange={(e) => setSalesPctF(e.target.value)} placeholder="e.g. 10" />
+            </Field>
+          )}
         </div>
 
         <div className="flex gap-2">

@@ -44,6 +44,7 @@ supabase/
   migrations/0024_reporting_run_now.sql  "Run now" button per account on Setup (runner web-app link; 5-min check as backup)
   migrations/0025_reporting_email_source.sql  New source "Report comes by email" (Zoho / UpPromote scheduled CSV export → runner Gmail)
   migrations/0026_reporting_ingest_remap.sql  report_ingest returns unmapped_ids; re-sending a file maps rows unmapped before
+  migrations/0027_reporting_sales_pct.sql  "Commission = % of sales" per account (UpPromote gives ₹0 commission); fixes loaded rows
   seed_demo.sql                       Optional demo data for the presentation
   seed_demo_cleanup.sql               Removes the demo data
   functions/llm/                      Edge Function: Unsloth model proxy (key stays server-side)
@@ -58,7 +59,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0026),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0027),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.
