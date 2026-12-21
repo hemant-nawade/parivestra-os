@@ -1,0 +1,6 @@
+.env
+profile-*/
+exports/
+logs/
+node_modules/
+portals.json

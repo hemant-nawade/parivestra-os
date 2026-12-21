@@ -340,6 +340,8 @@ export const requestRun = async (streamId: string) => {
   } catch { /* the 5-minute check runs it */ }
   return 'queued' as const;
 };
+/** "Fetch now" on Setup (portal accounts): the helper PC opens the portal, you solve the captcha there if asked. */
+export const requestFetch = async (streamId: string) => { unwrap(await supabase.rpc('report_request_fetch', { p_stream: streamId })); };
 /** "Commission = % of sales" for files without commission; also fixes rows already loaded. Returns rows fixed. */
 export const setSalesPct = async (streamId: string, pct: number | null) =>
   unwrap(await supabase.rpc('report_set_sales_pct', { p_stream: streamId, p_pct: pct })) as number;
@@ -385,6 +387,10 @@ export interface SetupClient {
   source_label?: string;
   /** commission = this % of sales when a row has none (0027) */
   sales_commission_pct?: number | null;
+  /** portal helper (0028): name in the helper's portals.json, e.g. 'uppromote'; '' = none */
+  portal_key?: string;
+  fetch_status?: '' | 'requested' | 'running' | 'need_login' | 'ok' | 'error';
+  fetch_msg?: string; fetch_at?: string | null; helper_seen_at?: string | null;
 }
 export interface SetupVendor {
   id: string; stream_id: string; partner_name: string; identifiers: string[]; pass_pct: number | null;
@@ -395,7 +401,7 @@ export interface SetupVendor {
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
     // never '*': the ingest token column is secret and not readable by users
-    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query, source_label, sales_commission_pct')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query, source_label, sales_commission_pct, portal_key, fetch_status, fetch_msg, fetch_at, helper_seen_at')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>

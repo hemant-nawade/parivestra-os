@@ -1,0 +1,8 @@
+{
+  "name": "portal-helper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local helper: log in (you solve captcha), export yesterday's report, save to exports/",
+  "scripts": { "uppromote": "node helper.js uppromote" },
+  "dependencies": { "dotenv": "^16.4.5", "playwright": "^1.48.0" }
+}

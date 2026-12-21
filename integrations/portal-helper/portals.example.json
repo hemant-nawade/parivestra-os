@@ -1,0 +1,83 @@
+{
+  "uppromote": {
+    "name": "UpPromote portal (example)",
+    "loginUrl": "https://af.uppromote.com/<shop>",
+    "reportUrl": "https://af.uppromote.com/<shop>/commission",
+    "emailEnv": "UPPROMOTE_EMAIL",
+    "passwordEnv": "UPPROMOTE_PASSWORD",
+    "selectors": {
+      "email": "role=textbox[name=\"Email\"]",
+      "password": "role=textbox[name=\"Password\"]",
+      "submit": "",
+      "loggedInCheck": "a:has-text(\"Commission\")",
+      "exportButton": "role=button[name=/Export file/]"
+    },
+    "dateSteps": [
+      {
+        "click": ".fal.fa-calendar-alt"
+      },
+      {
+        "click": "text=Yesterday",
+        "after": 2000
+      },
+      {
+        "select": "select[name$=\"_length\"]",
+        "value": "100",
+        "after": 3000
+      }
+    ],
+    "afterExportSteps": [
+      {
+        "click": "text=\"CSV\""
+      }
+    ],
+    "paginate": {
+      "next": "text=\"Next\"",
+      "info": "text=/Showing \\d+ to \\d+ of/",
+      "maxPages": 300
+    },
+    "ingest": {
+      "identifier": "<vendor-unique-id-from-Setup>",
+      "columns": {
+        "date": [
+          "Create at",
+          "Created at",
+          "Date"
+        ],
+        "sales": [
+          "Total sales",
+          "Order total",
+          "Total"
+        ],
+        "commission": [
+          "Commission"
+        ],
+        "order": [
+          "Order number",
+          "Order",
+          "Order ID"
+        ],
+        "identifier": [
+          "Affiliate",
+          "Source"
+        ]
+      }
+    }
+  },
+  "tomhill": {
+    "name": "Tomhill",
+    "loginUrl": "TODO",
+    "reportUrl": "TODO",
+    "emailEnv": "TOMHILL_EMAIL",
+    "passwordEnv": "TOMHILL_PASSWORD",
+    "selectors": {
+      "email": "TODO",
+      "password": "TODO",
+      "submit": "TODO",
+      "loggedInCheck": "TODO",
+      "exportButton": "TODO"
+    },
+    "dateSteps": [],
+    "afterExportSteps": []
+  }
+}

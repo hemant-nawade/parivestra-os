@@ -2,7 +2,7 @@ import PageTitle from '@/core/PageTitle';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, Pencil, Play, Plus, Upload, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, LogIn, Pencil, Play, Plus, Upload, XCircle } from 'lucide-react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
@@ -11,7 +11,7 @@ import { fetchActors } from '@/lib/core';
 import { inr } from '@/lib/format';
 import {
   fetchDashClients, type DashClient,
-  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestFetch, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -28,6 +28,27 @@ function Status({ status, at, error, rows }: { status: string; at: string | null
     </span>
   );
   return <span title={error} className="inline-flex items-center gap-1 text-[12.5px] font-medium text-bad"><XCircle size={14} /> {error || 'Failed'}</span>;
+}
+
+/** Status of the portal helper for one account: is the helper PC on, and what did the last "Fetch now" do. */
+function FetchLine({ c }: { c: SetupClient }) {
+  const seen = c.helper_seen_at ? Date.now() - new Date(c.helper_seen_at).getTime() : Infinity;
+  const online = seen < 5 * 60 * 1000;
+  const st = c.fetch_status ?? '';
+  const tone = st === 'ok' ? 'text-ok' : st === 'error' ? 'text-bad' : st === 'need_login' ? 'text-warn' : 'text-ink2';
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-bg px-3 py-2 text-[13px]">
+      <span className={clsx('inline-flex items-center gap-1.5 font-semibold', online ? 'text-ok' : 'text-warn')}>
+        <span className={clsx('h-2 w-2 rounded-full', online ? 'bg-ok' : 'bg-warn')} />
+        {online ? 'Helper PC is on' : 'Helper PC is off'}
+      </span>
+      {!online && <span className="text-muted">Start it: <code className="font-mono">node helper.js listen</code> (or run_helper.bat), then press Fetch now.</span>}
+      {st === 'requested' && <span className="text-ink2">Waiting for the helper PC to pick it up…</span>}
+      {st === 'running' && <span className="text-ink2">Fetching… {c.fetch_msg}</span>}
+      {st === 'need_login' && <span className="font-semibold text-warn">Captcha needed: go to the helper PC, solve it and click Login.</span>}
+      {(st === 'ok' || st === 'error') && <span className={clsx('font-medium', tone)}>{st === 'ok' ? '✓' : '✕'} {c.fetch_msg}{c.fetch_at ? ` · ${when(c.fetch_at)}` : ''}</span>}
+    </div>
+  );
 }
 
 const shortUrl = (u: string) => (u.includes('docs.google.com') ? 'Google Sheet' : u.replace(/^https?:\/\//, '').slice(0, 28));
@@ -59,11 +80,23 @@ export default function Setup() {
     } catch (x) { setErr(x); }
   }
 
+  async function fetchNow(c: SetupClient) {
+    setErr(null);
+    try { await requestFetch(c.id); clients.refetch(); } catch (x) { setErr(x); }
+  }
+  // while a "Fetch now" is in progress, look again every 5 seconds so the status line follows the helper
+  const fetching = (clients.data ?? []).some((c) => ['requested', 'running', 'need_login'].includes(c.fetch_status ?? ''));
+  useEffect(() => {
+    if (!fetching) return;
+    const t = setInterval(() => { clients.refetch(); }, 5000);
+    return () => clearInterval(t);
+  }, [fetching]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const refresh = () => { clients.refetch(); vendors.refetch(); members.refetch(); };
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
 
   // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
-  const list = (clients.data ?? []).filter((c) => c.source_tab || c.af_app_id || c.email_query || c.source_label === 'upload' || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
+  const list = (clients.data ?? []).filter((c) => c.source_tab || c.af_app_id || c.email_query || c.portal_key || c.source_label === 'upload' || (vendors.data ?? []).some((v) => v.stream_id === c.id && v.dest_sheet_url))
     .sort((a, b) => Number(b.live) - Number(a.live));
   const rest = (clients.data ?? []).filter((c) => !list.includes(c));
 
@@ -143,6 +176,11 @@ export default function Setup() {
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id] || c.source_label === 'upload'}
                   title={c.live ? 'Run this account now (no need to open Apps Script)' : 'Switch the account on first'}
                   onClick={() => runNow(c)}><Play size={14} /> Run now</Button>
+                {c.portal_key && (
+                  <Button className="!py-1.5" disabled={!isLeadOrAdmin || ['requested', 'running', 'need_login'].includes(c.fetch_status ?? '')}
+                    title="Opens the portal on the helper PC. If the login expired, solve the captcha there."
+                    onClick={() => fetchNow(c)}><LogIn size={14} /> Fetch now</Button>
+                )}
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} title="Excel or CSV: client's daily report (WhatsApp) or a portal export"
                   onClick={() => { setUploadMsg(''); setUploadFor(c); }}><Upload size={14} /> Upload file</Button>
                 <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin} onClick={() => setEditClient(c)}><Pencil size={14} /> Edit</Button>
@@ -150,6 +188,7 @@ export default function Setup() {
               </div>
             </div>
 
+            {c.portal_key && <FetchLine c={c} />}
             <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} />
 
             {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
@@ -253,6 +292,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   const isAf = source === 'af';
   const isMail = source === 'email';
   const isUpload = source === 'upload';
+  const [portal, setPortal] = useState(client?.portal_key ?? '');
   const [salesPct, setSalesPctF] = useState(client?.sales_commission_pct != null ? String(Number(client.sales_commission_pct)) : '');
   const [who, setWho] = useState<string[]>(access);
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
@@ -297,7 +337,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     if (missing > 0) return;
     setBusy(true);
     try {
-      const common = { client_name: f.client.trim(), sub_account: f.account.trim(), run_hour: runHour, ...(client ? {} : { live: true }) };
+      const common = { client_name: f.client.trim(), sub_account: f.account.trim(), run_hour: runHour, portal_key: portal.trim().toLowerCase(), ...(client ? {} : { live: true }) };
       const savedRow = await saveClient(client?.id ?? null, isUpload ? {
         ...common, pipeline_type: 4, source_url: '', source_tab: '', source_label: 'upload', client_share_pct: Number(f.share),
         ...(client?.email_query ? { email_query: '' } : {}),
@@ -353,6 +393,11 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           {!isAf && <Field label="Client gives us (%)" required missing={miss('share')} hint="Our share of the commission in this sheet. Hypd = 70.">
             <Input type="number" min={1} max={100} step="0.01" value={f.share} onChange={(e) => setF({ ...f, share: e.target.value })} />
           </Field>}
+          {!isAf && (
+            <Field label="Portal helper (optional)" hint="Only for portals with a captcha (UpPromote, Tomhill…). Type the portal name from the helper's portals.json, e.g. uppromote. A “Fetch now” button then appears on the card.">
+              <Input value={portal} onChange={(e) => setPortal(e.target.value)} placeholder="uppromote" />
+            </Field>
+          )}
           {!isAf && (
             <Field label="Commission = % of sales (only if the file has no commission)" hint="e.g. Hypd Storefront (UpPromote) shows commission ₹0: put Hypd's % here. Rows already loaded get fixed too.">
               <Input inputMode="decimal" value={salesPct} onChange={(e) => setSalesPctF(e.target.value)} placeholder="e.g. 10" />
