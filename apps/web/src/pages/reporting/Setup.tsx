@@ -2,7 +2,7 @@ import PageTitle from '@/core/PageTitle';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, LogIn, Pencil, Play, Plus, Upload, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, ExternalLink, KeyRound, LogIn, Pencil, Play, Plus, Trash2, Upload, XCircle } from 'lucide-react';
 import { Card, Empty, ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { useAuth } from '@/core/auth';
@@ -11,7 +11,7 @@ import { fetchActors } from '@/lib/core';
 import { inr } from '@/lib/format';
 import {
   fetchDashClients, type DashClient,
-  changeCommission, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestFetch, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, deleteVendor, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestFetch, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -156,7 +156,7 @@ export default function Setup() {
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
                   {c.af_app_id
-                    ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b> · paid event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ')}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event</span>
+                    ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b>{c.af_report_type === 'raw' ? ' · raw report' : c.af_report_type === 'p360' ? ' · Protect360 report' : ''} · event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ') || 'all'}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event{c.af_campaigns && c.af_campaigns !== 'ALL' ? <> · campaign: <b>{c.af_campaigns}</b></> : null}</span>
                     : c.source_label === 'upload'
                     ? <span>Data by <b>Upload file</b> / portal helper{c.sales_commission_pct != null && <> · commission = <b>{Number(c.sales_commission_pct)}% of sales</b></>}{c.column_map?.filter_col ? <> · only rows where <b>{c.column_map.filter_col} = {c.column_map.filter_val}</b></> : null}</span>
                     : c.email_query
@@ -288,6 +288,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     app: client?.af_app_id ?? '', events: (client?.af_events ?? []).join(', '), campaigns: client?.af_campaigns || 'ALL',
     reattr: client?.af_reattr ?? false, countBy: client?.af_count_by ?? 'event_counter',
     rate: client?.af_rate == null ? '' : String(Number(client.af_rate)), sales: client?.af_sales_rate == null ? '' : String(Number(client.af_sales_rate)),
+    type: (client?.af_report_type ?? 'aggregated') as 'aggregated' | 'raw' | 'p360',
   });
   const isAf = source === 'af';
   const isMail = source === 'email';
@@ -319,7 +320,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     client: !f.client.trim(), share: !(Number(f.share) > 0 && Number(f.share) <= 100),
     url: false, tab: false, filter: false, date: false, identifier: false, commission: false, app: false, events: false, rate: false,
   } : isAf ? {
-    client: !f.client.trim(), app: !af.app.trim(), events: !af.events.trim(), rate: !(Number(af.rate) > 0),
+    client: !f.client.trim(), app: !af.app.trim(), events: af.type !== 'p360' && !af.events.trim(), rate: af.type !== 'p360' && !(Number(af.rate) > 0),
     url: false, tab: false, filter: false, date: false, identifier: false, commission: false, share: false,
   } : {
     client: !f.client.trim(), url: isMail ? !mail.query.trim() : !SHEET_URL.test(f.url.trim()), tab: isMail ? false : !f.tab.trim(),
@@ -344,8 +345,8 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
       } : isAf ? {
         ...common, pipeline_type: 3, client_share_pct: 100,
         af_app_id: af.app.trim(), af_events: af.events.split(',').map((x) => x.trim()).filter(Boolean),
-        af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr, af_count_by: af.countBy,
-        af_rate: Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
+        af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr && af.type === 'aggregated', af_count_by: af.countBy, af_report_type: af.type,
+        af_rate: af.rate === '' ? (af.type === 'p360' ? 0 : Number(af.rate)) : Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
       } : isMail ? {
         ...common, pipeline_type: 1, source_url: '', source_tab: '', email_query: mail.query.trim(), client_share_pct: Number(f.share),
         ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
@@ -420,21 +421,30 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
             <Field label="App ID" required missing={miss('app')} hint="As in AppsFlyer, e.g. com.snapdeal.main (iOS apps start with id…)">
               <Input value={af.app} onChange={(e) => setAf({ ...af, app: e.target.value })} />
             </Field>
-            <Field label="Paid event(s)" required missing={miss('events')} hint="Exact event name(s) from AppsFlyer, comma between. “Installs” for installs.">
+            <Field label="Report type" hint={af.type === 'aggregated' ? 'The summary report by date and media source (default). Use for installs too.'
+              : af.type === 'raw' ? 'Raw data: every in-app event, counted per day and media source. Needs AppsFlyer raw data (Pull API) to be on.'
+              : 'Protect360: events AppsFlyer blocked as fraud, counted per day and media source. Event names optional (empty = all).'}>
+              <Select value={af.type} onChange={(e) => setAf({ ...af, type: e.target.value as 'aggregated' | 'raw' | 'p360' })}>
+                <option value="aggregated">Aggregated report</option>
+                <option value="raw">Raw report (in-app events)</option>
+                <option value="p360">Protect360 (blocked events)</option>
+              </Select>
+            </Field>
+            <Field label={af.type === 'p360' ? 'Event name(s) (optional)' : 'Paid event(s)'} required={af.type !== 'p360'} missing={miss('events')} hint="Exact event name(s) from AppsFlyer, comma between. “Installs” for installs (aggregated only).">
               <Input value={af.events} onChange={(e) => setAf({ ...af, events: e.target.value })} placeholder="af_FTU" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Campaigns" hint="ALL, or campaign names with commas"><Input value={af.campaigns} onChange={(e) => setAf({ ...af, campaigns: e.target.value })} /></Field>
+              <Field label="Campaign name filter" hint="ALL, or campaign names with commas"><Input value={af.campaigns} onChange={(e) => setAf({ ...af, campaigns: e.target.value })} /></Field>
               <Field label="Count">
                 <Select value={af.countBy} onChange={(e) => setAf({ ...af, countBy: e.target.value as 'event_counter' | 'unique_users' })}>
                   <option value="event_counter">Every event (event counter)</option>
                   <option value="unique_users">Unique users</option>
                 </Select>
               </Field>
-              <Field label="Commission per event (₹)" required missing={miss('rate')} hint="What we earn per paid event"><Input type="number" step="0.01" value={af.rate} onChange={(e) => setAf({ ...af, rate: e.target.value })} /></Field>
+              <Field label="Commission per event (₹)" required={af.type !== 'p360'} missing={miss('rate')} hint={af.type === 'p360' ? 'Usually empty / 0: blocked events earn nothing' : 'What we earn per paid event'}><Input type="number" step="0.01" value={af.rate} onChange={(e) => setAf({ ...af, rate: e.target.value })} /></Field>
               <Field label="Billing per event (₹)" hint="Optional, shown as sales"><Input type="number" step="0.01" value={af.sales} onChange={(e) => setAf({ ...af, sales: e.target.value })} /></Field>
             </div>
-            <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={af.reattr} onChange={(e) => setAf({ ...af, reattr: e.target.checked })} /> Also count retargeting</label>
+            {af.type === 'aggregated' && <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={af.reattr} onChange={(e) => setAf({ ...af, reattr: e.target.checked })} /> Also count retargeting</label>}
             <p className="text-[12px] text-muted">Vendors are added below the account, with their media sources (PIDs) as unique IDs. AppsFlyer is called at most 3 times a day per app.</p>
           </div>
         )}
@@ -466,7 +476,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           <Field label="Sheet link" required missing={miss('url')} missingText="Paste a docs.google.com/spreadsheets link" hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
             <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" />
           </Field>
-          <Field label="Tab name" required missing={miss('tab')} hint="The tab name at the bottom of the sheet, exactly as written. e.g. Sales">
+          <Field label="Tab name(s)" required missing={miss('tab')} hint="The tab name at the bottom of the sheet, exactly as written. e.g. Sales. Several tabs: put a comma between, e.g. Nykaa Beauty, Nykaa Fashion (columns are matched by heading name).">
             <Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} />
           </Field>
         </div>
@@ -474,7 +484,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
 
         <div className={step}>
           <div className={stepTitle}>3. Columns in {isMail ? 'the file' : 'that tab'}</div>
-          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading {isMail ? 'from the file’s header row' : <>from <b>row 1</b> of the tab</>}, exactly as written. Capitals don’t matter.</p>
+          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading {isMail ? 'from the file’s header row' : <>from <b>row 1</b> of the tab</>}, exactly as written, or the column letter (G). Capitals don’t matter. With several tabs, use headings.</p>
           <div>
             <Label>Shortcut for a sheet we already know</Label>
             <Select defaultValue="" onChange={(e) => preset(e.target.value)}>
@@ -603,7 +613,15 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
         </div>
         <p className="-mt-1 text-[12.5px] text-muted">The script writes the vendor’s rows into this tab every day (same columns as the client sheet, commission replaced by the vendor’s). Leave empty if the vendor only gets email.</p>
         {err !== null && <ErrorBox error={err} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          {vendor && (
+            <button type="button" disabled={busy} className="mr-auto inline-flex items-center gap-1 text-[13px] font-semibold text-bad"
+              onClick={async () => {
+                if (!window.confirm(`Delete vendor "${vendor.partner_name}"? Its IDs and email schedule are removed. Past report rows stay. This cannot be undone.`)) return;
+                setErr(null); setBusy(true);
+                try { await deleteVendor(vendor.id); onSaved(`${vendor.partner_name} deleted`); } catch (x) { setErr(x); } finally { setBusy(false); }
+              }}><Trash2 size={14} /> Delete vendor</button>
+          )}
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button disabled={busy}>{busy ? 'Saving…' : 'Save vendor'}</Button>
         </div>

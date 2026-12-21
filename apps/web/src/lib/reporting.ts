@@ -389,6 +389,8 @@ export interface SetupClient {
   sales_commission_pct?: number | null;
   /** portal helper (0028): name in the helper's portals.json, e.g. 'uppromote'; '' = none */
   portal_key?: string;
+  /** AppsFlyer report type (0029): aggregated | raw (in-app events) | p360 (Protect360 blocked events) */
+  af_report_type?: 'aggregated' | 'raw' | 'p360';
   fetch_status?: '' | 'requested' | 'running' | 'need_login' | 'ok' | 'error';
   fetch_msg?: string; fetch_at?: string | null; helper_seen_at?: string | null;
 }
@@ -401,7 +403,7 @@ export interface SetupVendor {
 export const fetchSetupClients = async () =>
   unwrap(await supabase.from('report_streams')
     // never '*': the ingest token column is secret and not readable by users
-    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query, source_label, sales_commission_pct, portal_key, fetch_status, fetch_msg, fetch_at, helper_seen_at')
+    .select('id, client_name, sub_account, source_url, source_tab, client_share_pct, live, run_hour, pipeline_type, af_app_id, af_events, af_campaigns, af_reattr, af_count_by, af_rate, af_sales_rate, column_map, last_run_at, last_run_status, last_run_error, email_query, source_label, sales_commission_pct, af_report_type, portal_key, fetch_status, fetch_msg, fetch_at, helper_seen_at')
     .order('client_name').order('sub_account')) as SetupClient[];
 
 export const fetchSetupVendors = async () =>
@@ -413,6 +415,12 @@ export const saveClient = async (id: string | null, row: Partial<SetupClient> & 
   id
     ? unwrap(await supabase.from('report_streams').update(row).eq('id', id).select('id').single()) as { id: string }
     : unwrap(await supabase.from('report_streams').insert({ pipeline_type: 1, ...row }).select('id').single()) as { id: string };
+
+/** Remove a vendor (its report rows stay; only the vendor, its ID list and its email schedule go). */
+export const deleteVendor = async (id: string) => {
+  const gone = unwrap(await supabase.from('report_destinations').delete().eq('id', id).select('id')) as { id: string }[];
+  if (!gone.length) throw new Error('Could not delete this vendor (no access).');
+};
 
 export const saveVendor = async (id: string | null, row: Partial<SetupVendor>) =>
   id

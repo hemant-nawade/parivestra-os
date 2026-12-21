@@ -59,7 +59,7 @@ docs/HANDOFF-brain.md                 Arya's guide: how every module records exp
 
 1. Create a Supabase project (or use the company one).
 2. **Database → Extensions** → enable `vector`.
-3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0028),
+3. **SQL Editor**: run the files in `supabase/migrations/` in number order (0001 → 0029),
    then (demo only) `supabase/seed_demo.sql`.
 4. **Authentication → Sign In / Providers → Email**: turn **Confirm email** OFF for the demo,
    so accounts work immediately.
