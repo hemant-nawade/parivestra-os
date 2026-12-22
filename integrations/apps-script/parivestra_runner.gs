@@ -29,7 +29,8 @@
  *
  * AppsFlyer accounts (Type 3, an app ID instead of a client sheet) work like the Business Snapshot script:
  * one aggregated "partners by date" report per app per day (plus one for retargeting if switched on),
- * count each vendor PID's paid events, × ₹ rate per event, and REPLACE those days in Parivestra OS
+ * or a raw / Protect360 report. Kept: the campaign name filter and the vendors' PIDs. Vendors get it by EMAIL only
+ * (no Google Sheet, no commission). Those days are REPLACED in Parivestra OS
  * (AppsFlyer keeps correcting recent days). Script property needed: APPSFLYER_TOKEN.
  */
 
@@ -38,10 +39,11 @@ var CHUNK = 20000;        // rows read per step, so big sheets never load at onc
 var MAX_MINUTES = 5;      // Apps Script stops at 6 min; we stop cleanly before that and show ❌ with the reason
 
 // AppsFlyer (Type 3 accounts). The API token lives ONLY in Script properties as APPSFLYER_TOKEN.
-// AppsFlyer bans IPs that send too many requests, so each app is called at most AF_MAX_CALLS_PER_DAY times a day.
+// Too many requests get blocked by AppsFlyer, so each app has a daily cap (AF_MAX_CALLS).
 var AF_URL = 'https://hq1.appsflyer.com/api/agg-data/export/app/';
 var AF_RAW_URL = 'https://hq1.appsflyer.com/api/raw-data/export/app/';   // raw data reports (in-app events, Protect360)
-var AF_MAX_CALLS_PER_DAY = 3;
+// AppsFlyer's own daily quota per app is 24 (aggregated) and 12 (raw in-app events). We stop a little before it.
+var AF_MAX_CALLS = { aggregated: 20, raw: 10 };
 var EMAIL_DAYS_BACK = 7;            // email reports: re-read the last 7 days each run (statuses can change)
 
 function runNow() { runAll_({ all: true }); }   // every account now, whatever its run time
@@ -121,6 +123,7 @@ function runAll_(forceWindow) {
       return;
     }
 
+    if (c.af) return;                                  // AppsFlyer: vendors get the report by email only
     (c.vendors || []).forEach(function (v) {
       if (!v.sheet_url) return;                        // vendor without a sheet: email / CSV only
       try {
@@ -136,120 +139,111 @@ function runAll_(forceWindow) {
   });
 }
 
-/** AppsFlyer: one aggregated report per app (and one more for retargeting), only our vendors' PIDs kept. */
+/**
+ * AppsFlyer account: pulls one report and keeps only our vendors' PIDs + the campaign names. Report type (Setup page):
+ *   aggregated = "partners by date" (counts per day; one more call for retargeting if switched on)
+ *   raw        = in-app events, one line per event · p360 = Protect360 blocked in-app events
+ * Commission is optional: if ₹ per event is set it fills the dashboard; vendors never see it.
+ */
 function readAppsFlyer_(c, window) {
   var token = PropertiesService.getScriptProperties().getProperty('APPSFLYER_TOKEN');
   if (!token) throw new Error('Add APPSFLYER_TOKEN in Script properties (the key from the Business Snapshot script).');
-  var af = c.af;
-  var kind = af.report_type || 'aggregated';                    // aggregated | raw | p360
-  if (kind !== 'p360' && (!af.events || !af.events.length)) throw new Error('No paid event set for this app on the Setup page.');
-  if (kind !== 'p360' && (af.rate === null || af.rate === undefined)) throw new Error('Commission per event (₹) is not set on the Setup page.');
-
-  var ours = {};
-  (c.vendors || []).forEach(function (v) { (v.ids || []).forEach(function (x) { ours[cleanId_(x)] = true; }); });
-  if (!Object.keys(ours).length) throw new Error('No vendor PIDs on this app yet. Add vendors with their media sources.');
-  var camps = String(af.campaigns || '').trim();
-  var campOk = {};
-  var allCamps = !camps || camps.toUpperCase() === 'ALL';
-  if (!allCamps) camps.split(',').forEach(function (x) { campOk[x.trim().toLowerCase()] = true; });
-  if (kind !== 'aggregated') return readAfRaw_(af, kind, token, window, ours, allCamps, campOk);
-
-  var totals = {};   // date|pid -> events
-  [false].concat(af.reattr ? [true] : []).forEach(function (reattr) {
-    var csv = afFetch_(af.app_id, token, window, reattr);
-    if (!csv.length) return;
-    var head = csv[0].map(function (h) { return String(h).replace(/^\uFEFF/, '').trim().toLowerCase(); });
-    var iDate = head.indexOf('date');
-    var iPid = findIdx_(head, ['media source (pid)', 'media source', 'media_source', 'pid']);
-    var iCamp = findIdx_(head, ['campaign (c)', 'campaign', 'campaign name']);
-    if (iDate < 0 || iPid < 0) throw new Error('AppsFlyer report has no Date / Media Source column');
-    var iEvents = af.events.map(function (e) {
-      var name = String(e).trim().toLowerCase();
-      if (name === 'installs' || name === 'install') return head.indexOf('installs');
-      var want = name + ' (' + (af.count_by === 'unique_users' ? 'unique users' : 'event counter') + ')';
-      return head.indexOf(want);
-    });
-    var missing = af.events.filter(function (e, k) { return iEvents[k] < 0; });
-    if (missing.length === af.events.length) {
-      throw new Error('None of the paid events are in the AppsFlyer report: ' + af.events.join(', '));
-    }
-    for (var r = 1; r < csv.length; r++) {
-      var row = csv[r];
-      var pid = cleanId_(row[iPid]);
-      if (!ours[pid]) continue;                                  // organic, client's own ads, other agencies
-      if (!allCamps && iCamp >= 0 && !campOk[String(row[iCamp]).trim().toLowerCase()]) continue;
-      var d = isoDate_(String(row[iDate]).slice(0, 10));
-      if (!d || d < window.from || d > window.to) continue;
-      var n = 0;
-      iEvents.forEach(function (i) { if (i >= 0) n += num_(row[i]); });
-      if (!n) continue;
-      totals[d + '|' + pid] = (totals[d + '|' + pid] || 0) + n;
-    }
-  });
-
-  var header = ['Date', 'Media Source (PID)', 'Paid events', 'Billing (Rs)', 'Commission (Rs)'];
-  var rows = [], ingest = [];
-  Object.keys(totals).sort().forEach(function (k) {
-    var parts = k.split('|'), n = Math.round(totals[k] * 100) / 100;
-    var comm = Math.round(n * Number(af.rate) * 100) / 100;
-    var sales = Math.round(n * Number(af.sales_rate || 0) * 100) / 100;
-    rows.push({ raw: [parts[0], parts[1], n, sales, comm], date: parts[0], id: parts[1] });
-    ingest.push({ date: parts[0], identifier: parts[1], orders: String(n), sales: String(sales), commission: String(comm) });
-  });
-  return { header: header, rows: rows, ingest: ingest, idx: { date: 0, comm: 4 }, dupes: 0 };
-}
-
-/**
- * AppsFlyer RAW data (Krishna sir, 21 Dec): one row per event.
- *   raw  = in-app events report; p360 = Protect360 blocked in-app events (fraud).
- * Kept: our vendors' PIDs (Media Source) + the campaign filter + the paid events; counted per day and PID.
- */
-function readAfRaw_(af, kind, token, window, ours, allCamps, campOk) {
+  var af = c.af, kind = af.report_type || 'aggregated';
   var names = (af.events || []).map(function (e) { return String(e).trim(); }).filter(Boolean);
-  if (names.some(function (e) { return /^installs?$/i.test(e); })) throw new Error('Installs are not in the raw in-app events report. Use "Aggregated" for installs.');
-  var wantEv = {};
-  names.forEach(function (e) { wantEv[e.toLowerCase()] = true; });
-  var csv = afFetch_(af.app_id, token, window, false, kind === 'p360' ? 'blocked_in_app_events_report' : 'in_app_events_report', names);
-  var totals = {};
-  if (csv.length) {
-    var head = csv[0].map(function (h) { return String(h).replace(/^\uFEFF/, '').trim().toLowerCase(); });
-    var iTime = findIdx_(head, ['event time', 'event_time']);
-    var iName = findIdx_(head, ['event name', 'event_name']);
-    var iPid = findIdx_(head, ['media source', 'media source (pid)', 'media_source', 'pid']);
-    var iCamp = findIdx_(head, ['campaign', 'campaign (c)', 'campaign name']);
-    if (iTime < 0 || iPid < 0) throw new Error('AppsFlyer raw report has no Event Time / Media Source column. Columns: ' + head.slice(0, 12).join(' | '));
-    for (var r = 1; r < csv.length; r++) {
-      var row = csv[r];
-      var pid = cleanId_(row[iPid]);
-      if (!ours[pid]) continue;
-      if (names.length && iName >= 0 && !wantEv[String(row[iName]).trim().toLowerCase()]) continue;
-      if (!allCamps && iCamp >= 0 && !campOk[String(row[iCamp]).trim().toLowerCase()]) continue;
-      var d = isoDate_(String(row[iTime]).slice(0, 10));
-      if (!d || d < window.from || d > window.to) continue;
-      totals[d + '|' + pid] = (totals[d + '|' + pid] || 0) + 1;
+  if (kind !== 'p360' && !names.length) throw new Error('No event set for this app on the Setup page.');
+
+  var accCamps = campSet_(af.campaigns), ours = {};               // PID -> that vendor's own campaign filter
+  (c.vendors || []).forEach(function (v) {
+    var set = campSet_(v.campaigns);
+    (v.ids || []).forEach(function (x) { ours[cleanId_(x)] = { camps: set }; });
+  });
+  if (!Object.keys(ours).length) throw new Error('No vendor PIDs on this app yet. Add vendors with their media sources.');
+  function keep(pid, camp) {
+    var o = ours[pid], k = String(camp).trim().toLowerCase();
+    return !!o && (!accCamps || !!accCamps[k]) && (!o.camps || !!o.camps[k]);
+  }
+
+  var totals = {}, order = [];                                    // one line per day/time + PID + campaign + event
+  function add(d, time, pid, camp, ev, n) {
+    var key = [d, time, pid, camp, ev].join('\u0001');
+    if (!totals[key]) { totals[key] = { d: d, time: time, pid: pid, camp: camp, ev: ev, n: 0 }; order.push(key); }
+    totals[key].n += n;
+  }
+  if (kind === 'aggregated') {
+    [false].concat(af.reattr ? [true] : []).forEach(function (reattr) {
+      var csv = afFetch_(af.app_id, token, window, reattr);
+      if (!csv.length) return;
+      var head = afHead_(csv);
+      var iDate = head.indexOf('date');
+      var iPid = findIdx_(head, ['media source (pid)', 'media source', 'media_source', 'pid']);
+      var iCamp = findIdx_(head, ['campaign (c)', 'campaign', 'campaign name']);
+      if (iDate < 0 || iPid < 0) throw new Error('AppsFlyer report has no Date / Media Source column');
+      if (iCamp < 0 && (accCamps || (c.vendors || []).some(function (v) { return campSet_(v.campaigns); }))) throw new Error('AppsFlyer report has no Campaign column, so the campaign name filter cannot work.');
+      var iEvents = names.map(function (e) {
+        var name = e.toLowerCase();
+        if (name === 'installs' || name === 'install') return head.indexOf('installs');
+        return head.indexOf(name + ' (' + (af.count_by === 'unique_users' ? 'unique users' : 'event counter') + ')');
+      });
+      if (iEvents.every(function (i) { return i < 0; })) throw new Error('None of the events are in the AppsFlyer report: ' + names.join(', '));
+      for (var r = 1; r < csv.length; r++) {
+        var row = csv[r], pid = cleanId_(row[iPid]), camp = iCamp >= 0 ? String(row[iCamp]).trim() : '';
+        if (!keep(pid, camp)) continue;                           // organic, client's own ads, other agencies
+        var d = isoDate_(String(row[iDate]).slice(0, 10));
+        if (!d || d < window.from || d > window.to) continue;
+        iEvents.forEach(function (i, k) { var n = i >= 0 ? num_(row[i]) : 0; if (n) add(d, '', pid, camp, names[k], n); });
+      }
+    });
+  } else {
+    if (names.some(function (e) { return /^installs?$/i.test(e); })) throw new Error('Installs are not in the raw in-app events report. Use "Aggregated" for installs.');
+    var wantEv = {};
+    names.forEach(function (e) { wantEv[e.toLowerCase()] = true; });
+    var raw = afFetch_(af.app_id, token, window, false, kind === 'p360' ? 'blocked_in_app_events_report' : 'in_app_events_report', names);
+    if (raw.length) {
+      var h = afHead_(raw);
+      var iTime = findIdx_(h, ['event time', 'event_time']), iName = findIdx_(h, ['event name', 'event_name']);
+      var jPid = findIdx_(h, ['media source', 'media source (pid)', 'media_source', 'pid']);
+      var jCamp = findIdx_(h, ['campaign', 'campaign (c)', 'campaign name']);
+      if (iTime < 0 || jPid < 0 || iName < 0 || jCamp < 0) throw new Error('AppsFlyer raw report has no Event Time / Event Name / Media Source / Campaign column. Columns: ' + h.slice(0, 12).join(' | '));
+      for (var q = 1; q < raw.length; q++) {
+        var x = raw[q];
+        if (x.length < h.length / 2) continue;                    // blank last line
+        var p2 = cleanId_(x[jPid]), c2 = String(x[jCamp]).trim(), e2 = String(x[iName]).trim();
+        if (!keep(p2, c2) || (names.length && !wantEv[e2.toLowerCase()])) continue;
+        var d2 = isoDate_(String(x[iTime]).slice(0, 10));
+        if (!d2 || d2 < window.from || d2 > window.to) continue;
+        add(d2, String(x[iTime]).trim(), p2, c2, e2, 1);
+      }
     }
   }
-  var rate = af.rate == null ? 0 : Number(af.rate);
-  var header = ['Date', 'Media Source (PID)', kind === 'p360' ? 'Blocked events (Protect360)' : 'Paid events', 'Billing (Rs)', 'Commission (Rs)'];
-  var rows = [], ingest = [];
-  Object.keys(totals).sort().forEach(function (k) {
-    var parts = k.split('|'), n = totals[k];
-    var comm = Math.round(n * rate * 100) / 100;
-    var sales = Math.round(n * Number(af.sales_rate || 0) * 100) / 100;
-    rows.push({ raw: [parts[0], parts[1], n, sales, comm], date: parts[0], id: parts[1] });
-    ingest.push({ date: parts[0], identifier: parts[1], orders: String(n), sales: String(sales), commission: String(comm) });
+
+  var ingest = order.sort().map(function (k) {
+    var t = totals[k], n = Math.round(t.n * 100) / 100;
+    return { date: t.d, time: t.time, identifier: t.pid, campaign: t.camp, event: t.ev, orders: String(n),
+             sales: String(Math.round(n * Number(af.sales_rate || 0) * 100) / 100),
+             commission: String(Math.round(n * Number(af.rate || 0) * 100) / 100) };
   });
-  return { header: header, rows: rows, ingest: ingest, idx: { date: 0, comm: 4 }, dupes: 0 };
+  return { header: [], rows: [], ingest: ingest, idx: {}, dupes: 0 };
 }
+
+/** "a, b" → {a: true, b: true}; empty or ALL → null (no filter). */
+function campSet_(text) {
+  var t = String(text || '').trim();
+  if (!t || t.toUpperCase() === 'ALL') return null;
+  var set = {};
+  t.split(',').forEach(function (x) { if (x.trim()) set[x.trim().toLowerCase()] = true; });
+  return set;
+}
+function afHead_(csv) { return csv[0].map(function (h) { return String(h).replace(/^\uFEFF/, '').trim().toLowerCase(); }); }
 
 /** One AppsFlyer call, with a hard daily cap per app so we never look like a bot. */
 function afFetch_(appId, token, window, reattr, rawKind, eventNames) {
   var props = PropertiesService.getScriptProperties();
   var today = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
-  var capKey = 'AFCALLS|' + appId + '|' + today;
+  var cap = rawKind ? AF_MAX_CALLS.raw : AF_MAX_CALLS.aggregated;
+  var capKey = 'AFCALLS|' + appId + '|' + (rawKind || 'aggregated') + '|' + today;
   var used = Number(props.getProperty(capKey) || 0);
-  if (used >= AF_MAX_CALLS_PER_DAY) {
-    throw new Error('Safety stop: ' + appId + ' already called ' + used + ' times today. Try again tomorrow.');
+  if (used >= cap) {
+    throw new Error('Safety stop: ' + appId + ' already called ' + used + ' times today (AppsFlyer allows ' + (rawKind ? 12 : 24) + ' a day). Try again tomorrow.');
   }
   props.setProperty(capKey, String(used + 1));
   var url = rawKind
@@ -261,7 +255,7 @@ function afFetch_(appId, token, window, reattr, rawKind, eventNames) {
   var code = res.getResponseCode();
   if (code === 401 || code === 403) throw new Error('AppsFlyer refused the token for ' + appId + ' (' + code + ').');
   if (code === 404) throw new Error('AppsFlyer app ' + appId + ' not found (404).');
-  if (code === 429) throw new Error('AppsFlyer says too many requests (429). Stopped; do not run again today.');
+  if (code === 429) throw new Error('AppsFlyer says too many requests (429). Wait a few minutes; if it comes again, try tomorrow.');
   if (code === 400 && rawKind) throw new Error('AppsFlyer refused the raw report for ' + appId + ' (400). Check the app time zone is India, and that raw data (Pull API) is on for this app. ' + res.getContentText().slice(0, 120));
   if (code >= 300) throw new Error('AppsFlyer said ' + code + ': ' + res.getContentText().slice(0, 200));
   var text = res.getContentText();
@@ -276,8 +270,8 @@ function findIdx_(head, names) {
 /** Reads the client tab; returns header, matching raw rows (+ their ISO date and clean ID), and rows to ingest. */
 function readClient_(c, window) {
   var cols = c.columns || {};
-  if (!cols.date || !cols.identifier || !cols.commission) {
-    throw new Error('Columns not set (date, unique ID, commission). Fill them on the Setup page.');
+  if (!cols.date || !cols.identifier) {
+    throw new Error('Columns not set (date, unique ID). Fill them on the Setup page.');
   }
   var t0 = Date.now();
   var ss = SpreadsheetApp.openByUrl(c.source_url);
@@ -310,13 +304,16 @@ function readTab_(c, window, ss, tz, tabName, t0) {
   if (lastRow < 2) return { header: [], rows: [], ingest: [], idx: {}, dupes: 0 };
   var header = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
   var idx = {
-    date: col_(header, cols.date), id: col_(header, cols.identifier), comm: col_(header, cols.commission),
+    date: col_(header, cols.date), id: col_(header, cols.identifier), comm: cols.commission ? col_(header, cols.commission) : -1,
     sales: cols.sales ? col_(header, cols.sales) : -1, orders: cols.orders ? col_(header, cols.orders) : -1,
     filter: cols.filter_col ? col_(header, cols.filter_col) : -1
   };
-  ['date', 'id', 'comm'].forEach(function (k) {
-    if (idx[k] < 0) throw new Error('Column "' + ({ date: cols.date, id: cols.identifier, comm: cols.commission })[k] + '" not found in tab "' + sh.getName() + '". Use the heading from row 1 or the column letter.');
+  ['date', 'id', 'comm', 'sales'].forEach(function (k) {
+    if (idx[k] < 0 && ({ comm: cols.commission, sales: cols.sales, date: 1, id: 1 })[k]) throw new Error('Column "' + ({ date: cols.date, id: cols.identifier, comm: cols.commission, sales: cols.sales })[k] + '" not found in tab "' + sh.getName() + '". Use the heading from row 1 or the column letter.');
   });
+  // no commission column in the sheet: add one, = the account's % of the order value (Setup), else 0
+  var addComm = idx.comm < 0;
+  if (addComm) { idx.comm = header.length; header = header.concat(['Commission']); }
   var want = String(cols.filter_val || '').trim().toLowerCase();
 
   // 1. Find where the needed dates start: read ONLY the date column, from the bottom up, until a whole
@@ -356,13 +353,14 @@ function readTab_(c, window, ss, tz, tabName, t0) {
       seen[key] = true;
       var id = cleanId_(r[idx.id]);
       var raw = r.slice();
+      if (addComm) raw[idx.comm] = idx.sales >= 0 && c.sales_pct != null ? Math.round(num_(r[idx.sales]) * Number(c.sales_pct)) / 100 : 0;
       raw[idx.date] = shown[j][0];                   // keep the date as text, so no time zone can shift it
       rows.push({ raw: raw, date: d, id: id });
       ingest.push({
         date: d, identifier: id,
         orders: idx.orders >= 0 ? String(r[idx.orders]) : '1',
         sales: idx.sales >= 0 ? String(r[idx.sales]) : '0',
-        commission: String(r[idx.comm])
+        commission: String(raw[idx.comm])
       });
     }
   }
@@ -375,9 +373,10 @@ function writeVendor_(c, v, src, window) {
   (v.ids || []).forEach(function (x) { ids[cleanId_(x)] = true; });
   var share = Number(c.client_share_pct || 100) / 100, pct = Number(v.pct) / 100;
 
+  if (v.basis === 'sales' && !(src.idx.sales >= 0)) throw new Error('This vendor gets a % of the order value: set the Sales / order value column on the Setup page.');
   var out = src.rows.filter(function (x) { return ids[x.id]; }).map(function (x) {
     var r = x.raw.slice();
-    r[src.idx.comm] = Math.round(num_(r[src.idx.comm]) * share * pct * 100) / 100;
+    r[src.idx.comm] = Math.round((v.basis === 'sales' ? num_(r[src.idx.sales]) * pct : num_(r[src.idx.comm]) * share * pct) * 100) / 100;
     return r;
   });
 
@@ -525,8 +524,12 @@ function runRequested_() {
   try {
     var p = PropertiesService.getScriptProperties();
     var cfg = { url: p.getProperty('SUPABASE_URL'), anon: p.getProperty('SUPABASE_ANON'), key: p.getProperty('RUNNER_KEY') };
-    var ids = rpc_(cfg, 'report_take_run_requests', { p_key: cfg.key }) || [];
-    if (ids.length) { Logger.log('Run now: ' + ids.length + ' account(s).'); runAll_({ all: true, ids: ids }); }
+    var jobs = rpc_(cfg, 'report_take_run_jobs', { p_key: cfg.key }) || [], plain = [];
+    jobs.forEach(function (j) { if (!j.from) plain.push(j.id); });
+    if (plain.length) { Logger.log('Run now: ' + plain.length + ' account(s).'); runAll_({ all: true, ids: plain }); }
+    jobs.forEach(function (j) {                       // "Run for dates": each account with its own dates
+      if (j.from) { Logger.log('Run for dates: ' + j.from + ' → ' + j.to); runAll_({ from: j.from, to: j.to, ids: [j.id] }); }
+    });
   } finally { lock.releaseLock(); }
 }
 
@@ -546,10 +549,10 @@ function sendMails_(onlyRequested) {
     try {
       var opts = { name: j.sender_name || 'Parivestra delivery team' };
       if (j.cc && j.cc.length) opts.cc = j.cc.join(',');
-      if (j.attach_csv) opts.attachments = [Utilities.newBlob('\uFEFF' + mailCsv_(j.rows), 'text/csv', j.file_name)];
+      if (j.attach_csv) opts.attachments = [Utilities.newBlob('\uFEFF' + mailCsv_(j), 'text/csv', j.file_name)];
       opts.htmlBody = mailHtml_(j);                       // the report is in the email itself (no sheet needed)
       MailApp.sendEmail(j.to.join(','), j.subject, j.body, opts);
-      rpc_(cfg, 'report_mail_done_runner', { p_key: cfg.key, p_schedule: j.schedule_id, p_period: j.period, p_ok: true, p_rows: (j.rows || []).length, p_error: '' });
+      rpc_(cfg, 'report_mail_done_runner', { p_key: cfg.key, p_schedule: j.schedule_id, p_period: j.period, p_ok: true, p_rows: mailTable_(j).lines.length, p_error: '' });
       Logger.log('Email sent: ' + j.subject + ' → ' + j.to.join(', ') + (j.manual ? ' (Send now)' : ''));
     } catch (e) {
       try { rpc_(cfg, 'report_mail_done_runner', { p_key: cfg.key, p_schedule: j.schedule_id, p_period: j.period, p_ok: false, p_rows: 0, p_error: String(e.message || e) }); } catch (x) {}
@@ -559,33 +562,33 @@ function sendMails_(onlyRequested) {
   if (jobs.length || !onlyRequested) Logger.log(jobs.length + ' email(s) processed.');
 }
 
+/** What the vendor gets: the server's own columns (AppsFlyer report, uploads), else date / ID / orders / value / commission. */
+function mailTable_(j) {
+  if (j.columns && j.table) return { head: j.columns, lines: j.table };
+  var rows = j.rows || [];
+  var all = [['Date', 'row_date'], ['Tracking ID / PID', 'identifier'], ['Orders', 'orders'], ['Order value', 'sales'], ['Commission', 'partner_commission']];
+  // a column with only zeros (no order value / no commission in this report) is left out
+  var use = all.filter(function (c, i) { return i < 3 || rows.some(function (r) { return num_(r[c[1]]) !== 0; }); });
+  return { head: use.map(function (c) { return c[0]; }), lines: rows.map(function (r) { return use.map(function (c) { return r[c[1]]; }); }) };
+}
+
 /** The email body plus the report as a table, so the vendor reads it without opening anything. */
 function mailHtml_(j) {
   var esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
-  var rows = j.rows || [], MAX = 300;
-  var td = 'style="border:1px solid #ddd;padding:4px 8px;text-align:';
+  var t = mailTable_(j), MAX = 300, css = 'style="border:1px solid #ddd;padding:4px 8px;text-align:left"';
   var html = '<div style="font-family:Arial,sans-serif;font-size:14px">' + esc(j.body).replace(/\n/g, '<br>') + '<br><br>';
-  if (rows.length) {
-    html += '<table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3">' +
-      ['Date', 'Tracking ID / PID', 'Orders', 'Order value', 'Commission'].map(function (h, i) { return '<th ' + td + (i < 2 ? 'left' : 'right') + '">' + h + '</th>'; }).join('') + '</tr>';
-    rows.slice(0, MAX).forEach(function (r) {
-      html += '<tr><td ' + td + 'left">' + esc(r.row_date) + '</td><td ' + td + 'left">' + esc(r.identifier) + '</td><td ' + td + 'right">' + esc(r.orders) +
-        '</td><td ' + td + 'right">' + esc(r.sales) + '</td><td ' + td + 'right">' + esc(r.partner_commission) + '</td></tr>';
-    });
-    html += '</table>';
-    if (rows.length > MAX) html += '<p>Showing the first ' + MAX + ' of ' + rows.length + ' rows' + (j.attach_csv ? ' — the full report is attached as CSV.' : '.') + '</p>';
-  }
+  if (!t.lines.length) return html + '<p>No data for this period.</p></div>';
+  html += '<table style="border-collapse:collapse;font-size:13px"><tr style="background:#f3f3f3">' +
+    t.head.map(function (h) { return '<th ' + css + '>' + esc(h) + '</th>'; }).join('') + '</tr>' +
+    t.lines.slice(0, MAX).map(function (l) { return '<tr>' + l.map(function (v) { return '<td ' + css + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+  if (t.lines.length > MAX) html += '<p>Showing the first ' + MAX + ' of ' + t.lines.length + ' rows' + (j.attach_csv ? '. The full report is attached as CSV.' : '.') + '</p>';
   return html + '</div>';
 }
 
-function mailCsv_(rows) {
-  var head = ['Date', 'Tracking ID / PID', 'Orders', 'Order value', 'Partner commission', 'Partner %'];
+function mailCsv_(j) {
+  var t = mailTable_(j);
   var esc = function (v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  var lines = [head.join(',')];
-  (rows || []).forEach(function (r) {
-    lines.push([r.row_date, r.identifier, r.orders, r.sales, r.partner_commission, r.pass_pct].map(esc).join(','));
-  });
-  return lines.join('\n');
+  return [t.head].concat(t.lines).map(function (l) { return l.map(esc).join(','); }).join('\n');
 }
 
 // --- helpers ---------------------------------------------------------------

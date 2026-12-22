@@ -3,8 +3,8 @@ import { ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { inr } from '@/lib/format';
 import {
-  findHeaderRow, guessColumns, ingest, readTableFile, saveClient, toIngestRows, toIsoDate, updateStream,
-  type ColumnMap, type FileSheet, type IngestResult,
+  cleanId, findHeaderRow, guessColumns, ingest, readTableFile, replaceDates, saveClient, saveVendor, toIngestRows, toIsoDate, updateStream,
+  type ColumnMap, type FileSheet, type IngestResult, type SetupVendor,
 } from '@/lib/reporting';
 
 /**
@@ -12,13 +12,13 @@ import {
  * (Fundsbaba "Marketing Leads", Source = PARIV), portal exports (UpPromote / Tomhill helper) …
  * Column choice, Excel tab, filter and ₹ per row are saved, so tomorrow it is: pick file → Load.
  */
-const FIELDS: [keyof ColumnMap, string, boolean][] = [
-  ['date', 'Date (empty = one date for all rows)', false], ['identifier', 'Vendor ID (username / tracking ID / sub-source)', true],
-  ['commission', 'Commission (₹)', false], ['orders', 'Orders / leads (empty = 1 per row)', false], ['sales', 'Order value / loan amount (optional)', false],
+const FIELDS: ['date' | 'identifier' | 'commission' | 'orders' | 'sales', string, boolean][] = [
+  ['date', 'Date (empty = one date for all rows)', false], ['identifier', 'Vendor column (e.g. UTM Campaign)', true],
+  ['commission', 'Commission ₹ (optional)', false], ['orders', 'Orders / leads (empty = 1 per row)', false], ['sales', 'Order value / loan amount (optional)', false],
 ];
 
-export default function UploadModal({ open, streamId, title, savedMap, savedRate, onClose, onDone }: {
-  open: boolean; streamId: string; title: string; savedMap: Partial<ColumnMap>; savedRate: number | null;
+export default function UploadModal({ open, streamId, title, savedMap, savedRate, vendors, onClose, onDone }: {
+  open: boolean; streamId: string; title: string; savedMap: Partial<ColumnMap>; savedRate: number | null; vendors: SetupVendor[];
   onClose: () => void; onDone: (r: IngestResult) => void;
 }) {
   const [fileName, setFileName] = useState('');
@@ -29,6 +29,10 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
   // File without a date column (e.g. a daily WhatsApp Excel): every row gets this date
   const yesterday = (() => { const d = new Date(Date.now() + 5.5 * 3600e3 - 86400e3); return d.toISOString().slice(0, 10); })();
   const [oneDate, setOneDate] = useState(yesterday);
+  const [replace, setReplace] = useState(true);
+  // which value of the vendor column belongs to which vendor: value → vendor id, 'new', or '' (only what was changed here)
+  const [pickFor, setPickFor] = useState<Record<string, string>>({});
+  const [newName, setNewName] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
 
@@ -58,7 +62,9 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
     setMap({
       date: keep('date'), identifier: keep('identifier'), orders: keep('orders'), sales: keep('sales'), commission: keep('commission'),
       filter_col: has(savedMap.filter_col) ? exact(savedMap.filter_col) : '', filter_val: savedMap.filter_val ?? '',
+      vendor_cols: (savedMap.vendor_cols ?? '').split('|').filter((x) => x && h.includes(x)).join('|'),
     });
+    setPickFor({}); setNewName({});
   }
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -83,16 +89,53 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
   const total = rows.reduce((a, x) => a + (Number(String(x.commission).replace(/[^0-9.-]/g, '')) || 0), 0);
   const dates = rows.map((x) => String(x.date)).sort();
 
+  // every value in the vendor column, biggest first
+  const counts = new Map<string, { label: string; n: number }>();
+  if (map.identifier) for (const x of rows) {
+    const k = cleanId(String(x.identifier));
+    const old = counts.get(k);
+    if (old) old.n++; else counts.set(k, { label: String(x.identifier).trim(), n: 1 });
+  }
+  const values = [...counts].filter(([k]) => k).sort((a, b) => b[1].n - a[1].n);
+  const blank = counts.get('')?.n ?? 0;
+  const ownerOf = (k: string) => vendors.find((v) => v.identifiers.includes(k))?.id ?? '';
+  const chosen = (k: string) => pickFor[k] ?? ownerOf(k);
+  const vendorCols = (map.vendor_cols ?? '').split('|').filter(Boolean);
+  const toggleCol = (h: string) => setMap({ ...map, vendor_cols: (vendorCols.includes(h) ? vendorCols.filter((x) => x !== h) : [...vendorCols, h]).join('|') });
+
+  /** Saves the vendor picks: the value moves into that vendor's unique IDs (and out of the old vendor's). */
+  async function saveVendorPicks() {
+    const ids = new Map(vendors.map((v) => [v.id, [...v.identifiers]]));
+    const fresh = new Map<string, { name: string; ids: string[] }>();
+    const changed = new Set<string>();
+    for (const [k, to] of Object.entries(pickFor)) {
+      const from = ownerOf(k);
+      if (to === from) continue;
+      if (from) { ids.set(from, ids.get(from)!.filter((x) => x !== k)); changed.add(from); }
+      if (to === 'new') {
+        const name = (newName[k] ?? '').trim();
+        if (!name) throw new Error(`Type the new vendor's name for "${counts.get(k)?.label ?? k}".`);
+        const same = vendors.find((v) => v.partner_name.toLowerCase() === name.toLowerCase());
+        if (same) { ids.get(same.id)!.push(k); changed.add(same.id); }
+        else { const f = fresh.get(name.toLowerCase()) ?? { name, ids: [] }; f.ids.push(k); fresh.set(name.toLowerCase(), f); }
+      } else if (to) { ids.get(to)!.push(k); changed.add(to); }
+    }
+    for (const id of changed) await saveVendor(id, { identifiers: ids.get(id)! });
+    for (const f of fresh.values()) await saveVendor(null, { stream_id: streamId, partner_name: f.name, identifiers: f.ids, pass_pct: null });
+  }
+
   async function load() {
     if (!cur) return;
-    if (!map.identifier) { setErr(new Error('Pick the Vendor ID column.')); return; }
+    if (!map.identifier) { setErr(new Error('Pick the vendor column (e.g. UTM Campaign).')); return; }
     if (!map.date && !okDate(oneDate)) { setErr(new Error('Pick the Date column, or the date for all rows.')); return; }
-    if (!map.commission && !(r > 0)) { setErr(new Error('Pick the Commission column, or type ₹ per row / lead.')); return; }
+    if (rate.trim() && !(r >= 0)) { setErr(new Error('₹ per row / lead must be a plain number like 500, or empty.')); return; }
     if (!rows.length) { setErr(new Error('No rows left. Check the filter (e.g. Source = PARIV) and the Date column.')); return; }
     setBusy(true); setErr(null);
     try {
       await updateStream(streamId, { column_map: { ...map, sheet_name: sheets.length > 1 ? cur.name : '' } });
-      if (!map.commission) await saveClient(streamId, { af_rate: r });
+      if (!map.commission) await saveClient(streamId, { af_rate: r > 0 ? r : null });
+      await saveVendorPicks();
+      if (replace) await replaceDates(streamId, dates[0], dates[dates.length - 1]);
       const res = await ingest(streamId, rows, fileName);
       setSheets([]); setFileName('');
       onDone(res);
@@ -130,7 +173,7 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
                 <div><Label>DATE FOR ALL ROWS *</Label><Input type="date" value={oneDate} onChange={(e) => setOneDate(e.target.value)} /></div>
               )}
               {!map.commission && (
-                <div><Label>₹ PER ROW / LEAD *</Label><Input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 500" /></div>
+                <div><Label>₹ PER ROW / LEAD (OPTIONAL)</Label><Input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Empty = no commission" /></div>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -146,8 +189,43 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
             <div className="rounded-xl bg-soft px-3 py-2 text-[13px]">
               <b>{rows.length}</b> of {body.length} rows will load
               {dates.length > 0 && <> · {dates[0]} → {dates[dates.length - 1]}</>}
-              {' · '}commission <b>{inr(total)}</b>
+              {total > 0 && <>{' · '}commission <b>{inr(total)}</b></>}
             </div>
+            {map.identifier && (
+              <div className="rounded-xl border border-line p-3">
+                <div className="text-[13.5px] font-semibold text-navy">Which vendor is which?</div>
+                <p className="text-[12.5px] text-ink2">Every value found in “{map.identifier}”. Pick its vendor once; it is remembered for the next file.</p>
+                <div className="mt-2 flex max-h-64 flex-col gap-2 overflow-y-auto">
+                  {values.slice(0, 50).map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[1fr_220px]">
+                      <div className="min-w-0"><div className="truncate font-mono text-[12.5px]" title={v.label}>{v.label}</div><div className="text-[11.5px] text-muted">{v.n} rows</div></div>
+                      <div className="flex flex-col gap-1">
+                        <Select value={chosen(k)} onChange={(e) => setPickFor({ ...pickFor, [k]: e.target.value })}>
+                          <option value="">— no vendor —</option>
+                          {vendors.map((x) => <option key={x.id} value={x.id}>{x.partner_name}</option>)}
+                          <option value="new">+ New vendor…</option>
+                        </Select>
+                        {chosen(k) === 'new' && <Input value={newName[k] ?? ''} onChange={(e) => setNewName({ ...newName, [k]: e.target.value })} placeholder="Vendor name" />}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {values.length > 50 && <p className="mt-2 text-[12px] text-muted">Showing the 50 biggest of {values.length} values.</p>}
+                {blank > 0 && <p className="mt-2 text-[12px] text-warn">{blank} rows have this column empty, so no vendor gets them.</p>}
+              </div>
+            )}
+            <div className="rounded-xl border border-line p-3">
+              <div className="text-[13.5px] font-semibold text-navy">Columns the vendor sees in the email</div>
+              <p className="text-[12.5px] text-ink2">Date and vendor ID are always there. Tick the others, e.g. Lead No, Lead Stage. Leave out names and salary.</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {header.filter(Boolean).filter((h) => !h.includes('|') && h !== map.date && h !== map.identifier).map((h) => (
+                  <button key={h} type="button" onClick={() => toggleCol(h)}
+                    className={vendorCols.includes(h) ? 'rounded-lg border border-accent bg-accent/10 px-2 py-1 text-[12.5px] font-semibold text-accent' : 'rounded-lg border border-line px-2 py-1 text-[12.5px]'}>{h}</button>
+                ))}
+              </div>
+            </div>
+            <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-1" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+              <span><b>Replace these dates</b>: this file has the latest status, so the rows already loaded for {dates.length > 0 ? `${dates[0]} → ${dates[dates.length - 1]}` : 'these dates'} are removed first. Untick when a second file of the same days must be added.</span></label>
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full border-collapse text-left text-[12.5px]">
                 <thead><tr className="bg-soft text-muted"><th className="px-2 py-1.5">Date</th><th className="px-2 py-1.5">Vendor ID</th><th className="px-2 py-1.5">Orders</th><th className="px-2 py-1.5">Value</th><th className="px-2 py-1.5">Commission</th></tr></thead>
@@ -161,7 +239,7 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
                 </tbody>
               </table>
             </div>
-            <p className="text-[12px] text-muted">Same rows uploaded again are skipped, so a file that repeats earlier days is fine. Vendors get their part by Send now / the daily email.</p>
+            <p className="text-[12px] text-muted">Vendors get their part by Send now / the daily email.</p>
           </>
         )}
         {err !== null && <ErrorBox error={err} />}

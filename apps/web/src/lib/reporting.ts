@@ -56,7 +56,7 @@ export interface Run {
 export interface QcIssue { id: string; kind: string; identifier: string; detail: string; resolved: boolean; created_at: string; run_id: string | null }
 export interface CommissionChange { id: string; destination_id: string; old_pass_pct: number | null; new_pass_pct: number | null; reason: string; changed_at: string; changed_by: string | null }
 
-export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string; /** Excel tab to read (uploads) */ sheet_name?: string }
+export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string; /** Excel tab to read (uploads) */ sheet_name?: string; /** upload: extra columns the vendor sees in the email, joined with | */ vendor_cols?: string }
 
 const STREAM_COLS = 'id, client_name, sub_account, pipeline_type, source_label, source_url, how_it_runs, default_pass_pct, live, column_map, notes, updated_at';
 
@@ -332,8 +332,10 @@ export const requestSend = async (scheduleId: string) => {
   return 'queued' as const;
 };
 /** "Run now" on Setup: mark the account, then wake the runner through its web-app link (5-minute check is the backup). */
-export const requestRun = async (streamId: string) => {
-  unwrap(await supabase.rpc('report_request_run', { p_stream: streamId }));
+export const requestRun = async (streamId: string, dates?: { from: string; to: string; email: boolean }) => {
+  unwrap(await supabase.rpc('report_request_run', dates ? { p_stream: streamId, p_from: dates.from, p_to: dates.to } : { p_stream: streamId }));
+  // chosen dates + email: the vendors' emails wait in the queue until this run is finished
+  if (dates?.email) unwrap(await supabase.rpc('report_request_send_dates', { p_stream: streamId, p_from: dates.from, p_to: dates.to }));
   try {
     const url = unwrap(await supabase.rpc('report_mail_now_url')) as string;
     if (url) { await fetch(url, { method: 'POST', mode: 'no-cors', body: 'run-now' }); return 'instant' as const; }
@@ -397,6 +399,10 @@ export interface SetupClient {
 export interface SetupVendor {
   id: string; stream_id: string; partner_name: string; identifiers: string[]; pass_pct: number | null;
   dest_sheet_url: string; dest_tab: string; active: boolean;
+  /** vendor's % is of our commission, or of the order value (0030) */
+  pct_basis: 'commission' | 'sales';
+  /** AppsFlyer: only these campaign names; '' = all (0030) */
+  campaigns: string;
   last_delivered_at: string | null; last_status: string; last_rows: number | null; last_error: string;
 }
 
@@ -408,7 +414,7 @@ export const fetchSetupClients = async () =>
 
 export const fetchSetupVendors = async () =>
   unwrap(await supabase.from('report_destinations')
-    .select('id, stream_id, partner_name, identifiers, pass_pct, dest_sheet_url, dest_tab, active, last_delivered_at, last_status, last_rows, last_error')
+    .select('id, stream_id, partner_name, identifiers, pass_pct, pct_basis, campaigns, dest_sheet_url, dest_tab, active, last_delivered_at, last_status, last_rows, last_error')
     .order('partner_name')) as SetupVendor[];
 
 export const saveClient = async (id: string | null, row: Partial<SetupClient> & { pipeline_type?: number }) =>
@@ -422,7 +428,14 @@ export const deleteVendor = async (id: string) => {
   if (!gone.length) throw new Error('Could not delete this vendor (no access).');
 };
 
-export const saveVendor = async (id: string | null, row: Partial<SetupVendor>) =>
+/** Uploads: remove this account's rows of these dates, so the new file replaces them. */
+export const replaceDates = async (streamId: string, from: string, to: string) =>
+  unwrap(await supabase.rpc('report_replace_dates', { p_stream: streamId, p_from: from, p_to: to })) as number;
+
+/** Same cleaning as the database: capitals and spaces don't matter in a vendor ID. */
+export const cleanId = (v: string) => v.replace(/\s+/g, '').toLowerCase();
+
+export const saveVendor = async (id: string | null, row: Partial<SetupVendor>): Promise<{ id: string }[]> =>
   id
     ? unwrap(await supabase.from('report_destinations').update(row).eq('id', id).select('id'))
     : unwrap(await supabase.from('report_destinations').insert(row).select('id'));

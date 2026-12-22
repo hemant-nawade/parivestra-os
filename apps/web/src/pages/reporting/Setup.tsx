@@ -11,7 +11,7 @@ import { fetchActors } from '@/lib/core';
 import { inr } from '@/lib/format';
 import {
   fetchDashClients, type DashClient,
-  changeCommission, deleteVendor, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestFetch, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
+  changeCommission, EMAIL_TEMPLATES, fetchSchedules, saveSchedule, type EmailSchedule, deleteVendor, fetchSetupClients, fetchSetupVendors, fetchStreamMembers, hourLabel, mailNowUrl, requestFetch, requestRun, runnerKey, setSalesPct, saveClient, setMailNowUrl, saveVendor, setStreamMembers, SHEET_PRESETS,
   type ColumnMap, type SetupClient, type SetupVendor,
 } from '@/lib/reporting';
 import { Switch } from './Switch';
@@ -69,11 +69,17 @@ export default function Setup() {
   const [running, setRunning] = useState<Record<string, string>>({});
   const [uploadFor, setUploadFor] = useState<SetupClient | null>(null);
   const [uploadMsg, setUploadMsg] = useState('');
+  const [datesFor, setDatesFor] = useState<SetupClient | null>(null);
+  const schedules = useQuery(fetchSchedules);
+  const mailOf = (vendorId: string) => (schedules.data ?? []).find((e) => e.destination_id === vendorId);
   async function runNow(c: SetupClient) {
-    if (c.af_app_id && !window.confirm('AppsFlyer allows us only 3 calls per app per day. Run this app now?')) return;
+    if (c.af_app_id) { setDatesFor(c); return; }      // AppsFlyer: pick the dates first
+    await startRun(c);
+  }
+  async function startRun(c: SetupClient, dates?: { from: string; to: string; email: boolean }) {
     setErr(null);
     try {
-      const how = await requestRun(c.id);
+      const how = await requestRun(c.id, dates);
       setRunning((r) => ({ ...r, [c.id]: how === 'instant' ? 'Running… (about 1 minute)' : 'Queued, runs within 5 minutes' }));
       [20000, 45000, 90000, 180000].forEach((ms) => setTimeout(() => { clients.refetch(); dash.refetch(); }, ms));
       setTimeout(() => setRunning((r) => { const n = { ...r }; delete n[c.id]; return n; }), 180000);
@@ -92,7 +98,7 @@ export default function Setup() {
     return () => clearInterval(t);
   }, [fetching]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refresh = () => { clients.refetch(); vendors.refetch(); members.refetch(); };
+  const refresh = () => { clients.refetch(); vendors.refetch(); members.refetch(); schedules.refetch(); };
   const act = async (f: () => Promise<unknown>) => { setErr(null); try { await f(); refresh(); } catch (x) { setErr(x); } };
 
   // a client counts as linked once its sheet tab is saved here (older rows only had a dashboard link)
@@ -156,7 +162,7 @@ export default function Setup() {
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink2">
                   {c.af_app_id
-                    ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b>{c.af_report_type === 'raw' ? ' · raw report' : c.af_report_type === 'p360' ? ' · Protect360 report' : ''} · event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ') || 'all'}</b> · <b>₹{Number(c.af_rate ?? 0)}</b> per event{c.af_campaigns && c.af_campaigns !== 'ALL' ? <> · campaign: <b>{c.af_campaigns}</b></> : null}</span>
+                    ? <span>AppsFlyer app <b className="font-mono">{c.af_app_id}</b>{c.af_report_type === 'raw' ? ' · raw report' : c.af_report_type === 'p360' ? ' · P360 report' : ' · aggregated report'} · event{c.af_events.length > 1 ? 's' : ''}: <b>{c.af_events.join(', ') || 'all'}</b>{Number(c.af_rate ?? 0) > 0 && <> · <b>₹{Number(c.af_rate)}</b> per event</>}{c.af_campaigns && c.af_campaigns !== 'ALL' ? <> · campaign: <b>{c.af_campaigns}</b></> : null}</span>
                     : c.source_label === 'upload'
                     ? <span>Data by <b>Upload file</b> / portal helper{c.sales_commission_pct != null && <> · commission = <b>{Number(c.sales_commission_pct)}% of sales</b></>}{c.column_map?.filter_col ? <> · only rows where <b>{c.column_map.filter_col} = {c.column_map.filter_val}</b></> : null}</span>
                     : c.email_query
@@ -189,7 +195,7 @@ export default function Setup() {
             </div>
 
             {c.portal_key && <FetchLine c={c} />}
-            <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} />
+            {(!c.af_app_id || Number(c.af_rate ?? 0) > 0) && <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} />}
 
             {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
               <div className="mt-3 overflow-x-auto">
@@ -197,7 +203,7 @@ export default function Setup() {
                   <thead>
                     <tr className="border-b border-line text-left text-[12px] font-semibold uppercase tracking-wide text-muted">
                       <th className="py-2 pr-3">Vendor</th><th className="py-2 pr-3">Unique IDs</th>
-                      <th className="py-2 pr-3">Vendor gets</th><th className="py-2 pr-3">Sends to</th>
+                      <th className="py-2 pr-3">{c.af_app_id ? 'Campaign filter' : 'Vendor gets'}</th><th className="py-2 pr-3">Sends to</th>
                       <th className="py-2 pr-3">Last run</th><th className="py-2 pr-3">On</th><th />
                     </tr>
                   </thead>
@@ -212,14 +218,16 @@ export default function Setup() {
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pr-3">
-                          {v.pass_pct == null ? <span className="text-warn">% not set</span> : <><b>{Number(v.pass_pct)}%</b> <span className="text-muted">of our share</span></>}
+                          {c.af_app_id ? (v.campaigns || <span className="text-muted">All campaigns</span>) : v.pass_pct == null ? <span className="text-warn">% not set</span> : <><b>{Number(v.pass_pct)}%</b> <span className="text-muted">{v.pct_basis === 'sales' ? 'of order value' : 'of our share'}</span></>}
                         </td>
                         <td className="py-2.5 pr-3">
-                          {v.dest_sheet_url
-                            ? <a href={v.dest_sheet_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent">Sheet · {v.dest_tab} <ExternalLink size={12} /></a>
-                            : <span className="text-muted">No sheet (email / CSV only)</span>}
+                          {v.dest_sheet_url && !c.af_app_id && <a href={v.dest_sheet_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-accent">Sheet · {v.dest_tab} <ExternalLink size={12} /></a>}
+                          {mailOf(v.id)?.active && mailOf(v.id)!.recipients.length > 0
+                            ? <span className="block max-w-[220px] truncate" title={mailOf(v.id)!.recipients.join(', ')}>Email · {mailOf(v.id)!.recipients.join(', ')}</span>
+                            : (c.af_app_id || !v.dest_sheet_url) && <span className="text-warn">No email added</span>}
+                          {mailOf(v.id)?.last_error && <span className="block max-w-[220px] text-[12px] text-bad">{mailOf(v.id)!.last_error}</span>}
                         </td>
-                        <td className="py-2.5 pr-3">{v.dest_sheet_url ? <Status status={v.last_status} at={v.last_delivered_at} error={v.last_error} rows={v.last_rows} /> : '—'}</td>
+                        <td className="py-2.5 pr-3">{c.af_app_id || !v.dest_sheet_url ? (mailOf(v.id)?.last_sent_at ? <span className="text-[12.5px] text-ok">Sent {when(mailOf(v.id)!.last_sent_at!)}</span> : '—') : v.dest_sheet_url ? <Status status={v.last_status} at={v.last_delivered_at} error={v.last_error} rows={v.last_rows} /> : '—'}</td>
                         <td className="py-2.5 pr-3"><Switch on={v.active} disabled={!isLeadOrAdmin} onChange={() => act(() => saveVendor(v.id, { active: !v.active }))} /></td>
                         <td className="py-2.5 text-right">
                           {isLeadOrAdmin && <button className="text-[12.5px] font-semibold text-accent" onClick={() => setEditVendor({ client: c, vendor: v })}>Edit</button>}
@@ -251,12 +259,13 @@ export default function Setup() {
       )}
 
       {editClient && <ClientModal isAdmin={isAdmin} people={(people.data ?? []).filter((a) => a.kind === 'person')} access={(members.data ?? []).filter((m) => editClient !== 'new' && m.stream_id === editClient.id).map((m) => m.actor_id)} client={editClient === 'new' ? null : editClient} onClose={() => setEditClient(null)} onSaved={(n) => { setEditClient(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
-      {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} onClose={() => setEditVendor(null)} onSaved={(n) => { setEditVendor(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+      {editVendor && <VendorModal client={editVendor.client} vendor={editVendor.vendor} mail={editVendor.vendor ? mailOf(editVendor.vendor.id) : undefined} onClose={() => setEditVendor(null)} onSaved={(n) => { setEditVendor(null); setSaved(n); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+      {datesFor && <DatesModal client={datesFor} onClose={() => setDatesFor(null)} onRun={(d) => { const c = datesFor; setDatesFor(null); startRun(c, d); }} />}
       {showKey && <KeyModal onClose={() => setShowKey(false)} />}
       {uploadFor && <UploadModal open streamId={uploadFor.id} title={`${uploadFor.client_name}${uploadFor.sub_account ? ` · ${uploadFor.sub_account}` : ''}`}
-        savedMap={uploadFor.column_map ?? {}} savedRate={uploadFor.af_rate} onClose={() => setUploadFor(null)}
+        savedMap={uploadFor.column_map ?? {}} savedRate={uploadFor.af_rate} vendors={(vendors.data ?? []).filter((v) => v.stream_id === uploadFor.id)} onClose={() => setUploadFor(null)}
         onDone={(r) => { const n = uploadFor; setUploadFor(null); refresh(); dash.refetch();
-          setUploadMsg(`${n.client_name}${n.sub_account ? ` · ${n.sub_account}` : ''}: ${r.rows_new} new rows loaded, ${r.rows_duplicate} already there${r.rows_unmapped ? `, ${r.rows_unmapped} with a vendor ID not added yet (add it under a vendor)` : ''}${r.rows_bad ? `, ${r.rows_bad} unreadable` : ''}.`);
+          setUploadMsg(`${n.client_name}${n.sub_account ? ` · ${n.sub_account}` : ''}: ${r.rows_new} new rows loaded, ${r.rows_duplicate} already there${r.rows_unmapped ? `, ${r.rows_unmapped} without a vendor` : ''}${r.rows_bad ? `, ${r.rows_bad} unreadable` : ''}.`);
           window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
     </div>
   );
@@ -299,12 +308,13 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   const cm = (client?.column_map ?? {}) as Partial<ColumnMap>;
   const [f, setF] = useState({
     client: client?.client_name ?? '', account: client?.sub_account ?? '', url: client?.source_url ?? '',
-    tab: client?.source_tab ?? '', share: String(client?.client_share_pct ?? 100),
+    share: String(client?.client_share_pct ?? 100),
   });
   const [cols, setCols] = useState<ColumnMap>({
     date: cm.date ?? '', identifier: cm.identifier ?? '', orders: cm.orders ?? '', sales: cm.sales ?? '',
     commission: cm.commission ?? '', filter_col: cm.filter_col ?? '', filter_val: cm.filter_val ?? '', sheet_name: cm.sheet_name ?? '',
   });
+  const [tabs, setTabs] = useState<string[]>(() => { const t = (client?.source_tab ?? '').split(',').map((x) => x.trim()).filter(Boolean); return t.length ? t : ['']; });
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -313,19 +323,21 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     const p = SHEET_PRESETS[k];
     if (!p || k === 'custom') return;            // "type them myself" keeps what is already typed
     setCols({ ...p.cols });
-    setF((x) => ({ ...x, tab: p.tab || x.tab, share: String(p.share) }));
+    if (p.tab) setTabs([p.tab]);
+    setF((x) => ({ ...x, share: String(p.share) }));
   }
 
   const need = isUpload ? {
     client: !f.client.trim(), share: !(Number(f.share) > 0 && Number(f.share) <= 100),
-    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, app: false, events: false, rate: false,
+    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, sales: false, app: false, events: false, rate: false,
   } : isAf ? {
-    client: !f.client.trim(), app: !af.app.trim(), events: af.type !== 'p360' && !af.events.trim(), rate: af.type !== 'p360' && !(Number(af.rate) > 0),
-    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, share: false,
+    client: !f.client.trim(), app: !af.app.trim(), events: af.type !== 'p360' && !af.events.trim(), rate: af.rate !== '' && !(Number(af.rate) >= 0),
+    url: false, tab: false, filter: false, date: false, identifier: false, commission: false, sales: false, share: false,
   } : {
-    client: !f.client.trim(), url: isMail ? !mail.query.trim() : !SHEET_URL.test(f.url.trim()), tab: isMail ? false : !f.tab.trim(),
+    client: !f.client.trim(), url: isMail ? !mail.query.trim() : !SHEET_URL.test(f.url.trim()), tab: false,
     filter: !!cols.filter_col?.trim() !== !!cols.filter_val?.trim(),
-    date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: isMail ? (!cols.commission.trim() && !(Number(mail.rate) > 0)) : !cols.commission.trim(),
+    date: !cols.date.trim(), identifier: !cols.identifier.trim(), commission: isMail ? (!cols.commission.trim() && !(Number(mail.rate) > 0)) : false,
+    sales: !cols.sales.trim() && salesPct.trim() !== '',
     share: !(Number(f.share) > 0 && Number(f.share) <= 100), app: false, events: false, rate: false,
   };
   const missing = Object.values(need).filter(Boolean).length;
@@ -346,14 +358,14 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
         ...common, pipeline_type: 3, client_share_pct: 100,
         af_app_id: af.app.trim(), af_events: af.events.split(',').map((x) => x.trim()).filter(Boolean),
         af_campaigns: af.campaigns.trim() || 'ALL', af_reattr: af.reattr && af.type === 'aggregated', af_count_by: af.countBy, af_report_type: af.type,
-        af_rate: af.rate === '' ? (af.type === 'p360' ? 0 : Number(af.rate)) : Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
+        af_rate: af.rate === '' ? null : Number(af.rate), af_sales_rate: af.sales === '' ? null : Number(af.sales),
       } : isMail ? {
         ...common, pipeline_type: 1, source_url: '', source_tab: '', email_query: mail.query.trim(), client_share_pct: Number(f.share),
         ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
         af_app_id: '', af_rate: mail.rate === '' ? null : Number(mail.rate),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       } : {
-        ...common, source_url: f.url.trim(), source_tab: f.tab.trim(), client_share_pct: Number(f.share),
+        ...common, source_url: f.url.trim(), source_tab: tabs.map((x) => x.trim()).filter(Boolean).join(', '), client_share_pct: Number(f.share),
         ...(client?.email_query ? { email_query: '' } : {}), ...(client?.source_label === 'upload' ? { source_label: '' } : {}),
         column_map: Object.fromEntries(Object.entries(cols).map(([k, v]) => [k, (v ?? '').trim()])) as unknown as ColumnMap,
       });
@@ -378,7 +390,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
     } finally { setBusy(false); }
   }
 
-  const c = (k: keyof ColumnMap) => ({ value: cols[k] ?? '', onChange: (e: { target: { value: string } }) => setCols({ ...cols, [k]: e.target.value }) });
+  const c = (k: Exclude<keyof ColumnMap, 'vendor_cols'>) => ({ value: cols[k] ?? '', onChange: (e: { target: { value: string } }) => setCols({ ...cols, [k]: e.target.value }) });
   const step = 'rounded-xl border border-line p-3 flex flex-col gap-3';
   const stepTitle = 'text-[13.5px] font-semibold text-navy';
 
@@ -427,7 +439,7 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
               <Select value={af.type} onChange={(e) => setAf({ ...af, type: e.target.value as 'aggregated' | 'raw' | 'p360' })}>
                 <option value="aggregated">Aggregated report</option>
                 <option value="raw">Raw report (in-app events)</option>
-                <option value="p360">Protect360 (blocked events)</option>
+                <option value="p360">P360 in-app event report</option>
               </Select>
             </Field>
             <Field label={af.type === 'p360' ? 'Event name(s) (optional)' : 'Paid event(s)'} required={af.type !== 'p360'} missing={miss('events')} hint="Exact event name(s) from AppsFlyer, comma between. “Installs” for installs (aggregated only).">
@@ -441,11 +453,11 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
                   <option value="unique_users">Unique users</option>
                 </Select>
               </Field>
-              <Field label="Commission per event (₹)" required={af.type !== 'p360'} missing={miss('rate')} hint={af.type === 'p360' ? 'Usually empty / 0: blocked events earn nothing' : 'What we earn per paid event'}><Input type="number" step="0.01" value={af.rate} onChange={(e) => setAf({ ...af, rate: e.target.value })} /></Field>
+              <Field label="Commission per event (₹)" missing={miss('rate')} hint="Optional, only for our dashboard. Vendors never see it"><Input type="number" step="0.01" value={af.rate} onChange={(e) => setAf({ ...af, rate: e.target.value })} /></Field>
               <Field label="Billing per event (₹)" hint="Optional, shown as sales"><Input type="number" step="0.01" value={af.sales} onChange={(e) => setAf({ ...af, sales: e.target.value })} /></Field>
             </div>
             {af.type === 'aggregated' && <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={af.reattr} onChange={(e) => setAf({ ...af, reattr: e.target.checked })} /> Also count retargeting</label>}
-            <p className="text-[12px] text-muted">Vendors are added below the account, with their media sources (PIDs) as unique IDs. AppsFlyer is called at most 3 times a day per app.</p>
+            <p className="text-[12px] text-muted">Vendors are added below the account, with their media sources (PIDs) as unique IDs. Vendors get this report by email only: no Google Sheet, no commission.</p>
           </div>
         )}
 
@@ -476,15 +488,25 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           <Field label="Sheet link" required missing={miss('url')} missingText="Paste a docs.google.com/spreadsheets link" hint="Use a copy if we only have view access. Share it with the Google account that runs the script.">
             <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" />
           </Field>
-          <Field label="Tab name(s)" required missing={miss('tab')} hint="The tab name at the bottom of the sheet, exactly as written. e.g. Sales. Several tabs: put a comma between, e.g. Nykaa Beauty, Nykaa Fashion (columns are matched by heading name).">
-            <Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} />
-          </Field>
+          <div>
+            <Label>Tabs (optional)</Label>
+            <div className="flex flex-col gap-2">
+              {tabs.map((t, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input value={t} onChange={(e) => setTabs(tabs.map((x, k) => (k === i ? e.target.value : x)))} placeholder={i === 0 ? 'e.g. Nykaa Beauty' : 'e.g. Nykaa Fashion'} />
+                  {tabs.length > 1 && <Button type="button" variant="ghost" className="!px-2.5" title="Remove this tab" onClick={() => setTabs(tabs.filter((_, k) => k !== i))}><Trash2 size={14} /></Button>}
+                </div>
+              ))}
+            </div>
+            <button type="button" className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-accent" onClick={() => setTabs([...tabs, ''])}><Plus size={14} /> Add another tab</button>
+            <p className="mt-1 text-[12px] text-muted">The tab name at the bottom of the sheet, exactly as written. Add as many as you want; all are read together. Empty = the first tab.</p>
+          </div>
         </div>
         )}
 
         <div className={step}>
           <div className={stepTitle}>3. Columns in {isMail ? 'the file' : 'that tab'}</div>
-          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading {isMail ? 'from the file’s header row' : <>from <b>row 1</b> of the tab</>}, exactly as written, or the column letter (G). Capitals don’t matter. With several tabs, use headings.</p>
+          <p className="-mt-2 text-[12.5px] text-ink2">Type the heading {isMail ? 'from the file’s header row' : <>from <b>row 1</b> of the tab</>}, exactly as written, or the column letter (G). Capitals don’t matter.</p>
           <div>
             <Label>Shortcut for a sheet we already know</Label>
             <Select defaultValue="" onChange={(e) => preset(e.target.value)}>
@@ -495,8 +517,8 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Date column" required missing={miss('date')}><Input {...c('date')} /></Field>
             <Field label="Unique ID column" required missing={miss('identifier')} hint="Username / click ID / tracking ID"><Input {...c('identifier')} /></Field>
-            <Field label="Commission column" required={!isMail} missing={miss('commission')} missingText={isMail ? 'Type the commission column, or ₹ per row above' : undefined}><Input {...c('commission')} /></Field>
-            <Field label="Sales column" hint="Optional"><Input {...c('sales')} /></Field>
+            <Field label="Commission column" required={isMail} missing={miss('commission')} missingText="Type the commission column, or ₹ per row above" hint={isMail ? undefined : 'Optional'}><Input {...c('commission')} /></Field>
+            <Field label="Order value column" missing={miss('sales')} missingText="Needed for “Commission = % of sales”" hint="Optional. Needed if a vendor gets a % of the order value"><Input {...c('sales')} /></Field>
             <Field label="Orders column" hint="Optional. Empty = each row is 1 order"><Input {...c('orders')} /></Field>
           </div>
           <div>
@@ -551,12 +573,15 @@ function ClientModal({ client, onClose, onSaved, isAdmin, people, access }: {
   );
 }
 
-function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient; vendor: SetupVendor | null; onClose: () => void; onSaved: (name: string) => void }) {
+function VendorModal({ client, vendor, mail, onClose, onSaved }: { client: SetupClient; vendor: SetupVendor | null; mail?: EmailSchedule; onClose: () => void; onSaved: (name: string) => void }) {
   const [f, setF] = useState({
     name: vendor?.partner_name ?? '', ids: (vendor?.identifiers ?? []).join(', '),
     pct: vendor?.pass_pct == null ? '' : String(Number(vendor.pass_pct)),
     url: vendor?.dest_sheet_url ?? '', tab: vendor?.dest_tab ?? 'Parivestra report',
+    basis: vendor?.pct_basis ?? 'commission', campaigns: vendor?.campaigns ?? '',
+    to: mail?.active ? mail.recipients.join(', ') : '', hour: mail?.send_hour ?? Math.min(23, (client.run_hour ?? 9) + 1),
   });
+  const isAf = !!client.af_app_id;
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -568,6 +593,10 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr(null);
+    const to = f.to.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+    const badMail = to.find((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    if (badMail) { setErr(new Error(`"${badMail}" is not an email address.`)); return; }
+    if (!isAf && f.basis === 'sales' && client.source_url && !client.column_map?.sales) { setErr(new Error('This client sheet has no Order value column yet. Add it first: close this, then Edit on the account.')); return; }
     const ids = f.ids.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
     if (!f.name.trim()) { setErr(new Error('Please fill the vendor name.')); return; }
     if (ids.length === 0) { setErr(new Error('Add at least one unique ID (username, click ID, tracking ID…).')); return; }
@@ -575,13 +604,24 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
     if (f.url.trim() && !SHEET_URL.test(f.url.trim())) { setErr(new Error('Vendor sheet link must be a docs.google.com/spreadsheets link, or leave it empty.')); return; }
     setBusy(true);
     try {
-      const row = { partner_name: f.name.trim(), identifiers: ids, dest_sheet_url: f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
+      const row = { partner_name: f.name.trim(), identifiers: ids, pct_basis: f.basis, campaigns: isAf ? f.campaigns.trim() : '', dest_sheet_url: isAf ? '' : f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
+      let id = vendor?.id ?? '';
       if (vendor) {
         await saveVendor(vendor.id, row);
         const old = vendor.pass_pct == null ? null : Number(vendor.pass_pct);
         if (old !== pct) await changeCommission(vendor.id, pct, 'Changed on Setup page');
       } else {
-        await saveVendor(null, { ...row, stream_id: client.id, pass_pct: pct });
+        const made = await saveVendor(null, { ...row, stream_id: client.id, pass_pct: pct });
+        id = made[0]?.id ?? '';
+      }
+      if (id && (mail || to.length)) {
+        await saveSchedule({
+          destination_id: id, recipients: to, active: to.length > 0, send_hour: Number(f.hour),
+          ...(mail ? {} : {
+            sender_name: 'Parivestra delivery team', attach_csv: true, subject: isAf ? 'Parivestra <> {partner} | {client} AppsFlyer report | {period}' : EMAIL_TEMPLATES.delivery.subject,
+            body: isAf || !(client.column_map?.sales) ? 'Hi,\n\nPlease find below the report for {client} {sub_account} for {period}.\n\nRegards,\nParivestra delivery team' : EMAIL_TEMPLATES.delivery.body,
+          }),
+        });
       }
       onSaved(f.name.trim());
     } catch (x) { setErr(x); } finally { setBusy(false); }
@@ -598,20 +638,39 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
             placeholder="reet_home, ayush80, sayan07" />
           <p className="mt-1 text-[12px] text-muted">The username / click ID / tracking ID in the client sheet that belongs to this vendor. Capitals and spaces don’t matter.</p>
         </div>
-        <div>
-          <Label>VENDOR GETS (% OF OUR SHARE)</Label>
-          <Input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} placeholder="50" />
-          <p className="mt-1 text-[12.5px] text-ink2">
-            {client.af_app_id ? <>Example: 1 paid event → we earn ₹{Number(client.af_rate ?? 0)}{pct != null && <> → vendor gets <b>₹{(Number(client.af_rate ?? 0) * pct / 100).toFixed(2)}</b></>}</> : <>
-            Example: ₹100 commission in the client sheet → we get ₹{ours.toFixed(0)} ({share}%)
-            {theirs != null && <> → vendor gets <b>₹{theirs.toFixed(2)}</b>, we keep ₹{(ours - theirs).toFixed(2)}</>}</>}
-          </p>
-        </div>
+        {isAf ? (
+          <Field label="Campaign name filter" hint="Only these campaign names, comma between. Empty = all campaigns of this account.">
+            <Input value={f.campaigns} onChange={(e) => setF({ ...f, campaigns: e.target.value })} placeholder="parivestra_gold" />
+          </Field>
+        ) : (
+          <div>
+            <Label>VENDOR GETS</Label>
+            <div className="grid grid-cols-[110px_1fr] gap-2">
+              <Input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} placeholder="50" />
+              <Select value={f.basis} onChange={(e) => setF({ ...f, basis: e.target.value as 'commission' | 'sales' })}>
+                <option value="commission">% of our commission</option>
+                <option value="sales">% of the order value</option>
+              </Select>
+            </div>
+            <p className="mt-1 text-[12.5px] text-ink2">
+              {f.basis === 'sales'
+                ? <>Example: ₹1,000 order{pct != null && <> → vendor gets <b>₹{(10 * pct).toFixed(2)}</b></>}. Applies to rows loaded from now on.</>
+                : <>Example: ₹100 commission in the client sheet → we get ₹{ours.toFixed(0)} ({share}%)
+                  {theirs != null && <> → vendor gets <b>₹{theirs.toFixed(2)}</b>, we keep ₹{(ours - theirs).toFixed(2)}</>}</>}
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-[1fr_auto] gap-3">
-          <div><Label>VENDOR SHEET LINK</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
-          <div className="w-40"><Label>TAB</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} /></div>
+          <Field label={`Email the report to${isAf ? '' : ' (optional)'}`} hint="Comma between several. Goes every day with yesterday’s data."><Input value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} placeholder="ops@vendor.com" /></Field>
+          <Field label="At"><Select value={f.hour} onChange={(e) => setF({ ...f, hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h)}</option>)}</Select></Field>
         </div>
-        <p className="-mt-1 text-[12.5px] text-muted">The script writes the vendor’s rows into this tab every day (same columns as the client sheet, commission replaced by the vendor’s). Leave empty if the vendor only gets email.</p>
+        {!isAf && <>
+          <div className="grid grid-cols-[1fr_auto] gap-3">
+            <div><Label>VENDOR SHEET LINK (OPTIONAL)</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
+            <div className="w-40"><Label>TAB</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} /></div>
+          </div>
+          <p className="-mt-1 text-[12.5px] text-muted">The runner writes the vendor’s rows into this tab every day, with the vendor’s own commission. Leave empty if the vendor only gets email.</p>
+        </>}
         {err !== null && <ErrorBox error={err} />}
         <div className="flex items-center justify-end gap-2">
           {vendor && (
@@ -626,6 +685,37 @@ function VendorModal({ client, vendor, onClose, onSaved }: { client: SetupClient
           <Button disabled={busy}>{busy ? 'Saving…' : 'Save vendor'}</Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** AppsFlyer "Run now": pick the dates, and email the vendors when the run is done. */
+function DatesModal({ client, onClose, onRun }: { client: SetupClient; onClose: () => void; onRun: (d: { from: string; to: string; email: boolean }) => void }) {
+  const day = (n: number) => new Date(Date.now() + 5.5 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
+  const [from, setFrom] = useState(day(1));
+  const [to, setTo] = useState(day(1));
+  const [email, setEmail] = useState(false);
+  const days = (Date.parse(to) - Date.parse(from)) / 86400e3;
+  const bad = !from || !to ? 'Pick both dates.' : days < 0 ? 'The first date must be before the last.' : days > 30 ? 'At most 31 days at a time.' : to > day(0) ? 'The last date is in the future.' : '';
+  return (
+    <Modal open title={`Run · ${client.client_name}${client.sub_account ? ` · ${client.sub_account}` : ''}`} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          {([['Yesterday', 1, 1], ['Today', 0, 0], ['Last 7 days', 7, 1], ['Last 30 days', 30, 1]] as const).map(([l, a, b]) => (
+            <Button key={l} type="button" variant="ghost" className="!py-1.5 !text-[13px]" onClick={() => { setFrom(day(a)); setTo(day(b)); }}>{l}</Button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label>FROM</Label><Input type="date" value={from} max={day(0)} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div><Label>TO</Label><Input type="date" value={to} max={day(0)} onChange={(e) => setTo(e.target.value)} /></div>
+        </div>
+        <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} /> Email the vendors this report when the run is done</label>
+        {bad && <p className="text-[13px] font-medium text-bad">{bad}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="button" disabled={!!bad} onClick={() => onRun({ from, to, email })}><Play size={14} /> {email ? 'Run and email vendors' : 'Run'}</Button>
+        </div>
+      </div>
     </Modal>
   );
 }
