@@ -37,7 +37,7 @@ function FetchLine({ c }: { c: SetupClient }) {
   const st = c.fetch_status ?? '';
   const tone = st === 'ok' ? 'text-ok' : st === 'error' ? 'text-bad' : st === 'need_login' ? 'text-warn' : 'text-ink2';
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-bg px-3 py-2 text-[13px]">
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-canvas px-3 py-2 text-[13px]">
       <span className={clsx('inline-flex items-center gap-1.5 font-semibold', online ? 'text-ok' : 'text-warn')}>
         <span className={clsx('h-2 w-2 rounded-full', online ? 'bg-ok' : 'bg-warn')} />
         {online ? 'Helper PC is on' : 'Helper PC is off'}
