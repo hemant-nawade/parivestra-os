@@ -82,7 +82,11 @@ function buildRows(csvText, ing, fallbackDate) {
     // The export is already filtered to one day, so a cell like "20 hours ago" gets that day.
     const date = toIsoDate(r[ix.date]) || fallbackDate || null;
     if (!date) { skipped++; continue; }
+    // the file's own columns go along, so vendors can get the report as it was downloaded
+    const own = {};
+    header.forEach((h, i) => { if (h.trim()) own[h.trim()] = String(r[i] ?? '').replace(/^\s*\d+ \w+ ago\s*/i, '').trim(); });
     const row = {
+      ...own,
       date,
       identifier: ing.identifier || String(r[ix.identifier] || '').trim(),
       orders: '1',
@@ -145,6 +149,8 @@ async function sendFile(filePath, ing, log = console.log) {
     return null;
   }
   log(`Parivestra OS: sending ${rows.length} row(s)${skipped ? ` (${skipped} skipped: no date)` : ''}…`);
+  const days = rows.map((x) => x.date).sort();
+  await rpc(ing, 'report_helper_replace', { p_from: days[0], p_to: days[days.length - 1], p_header: header.map((h) => h.trim()).filter((h) => h && !h.includes('|')).join('|') });
   const t = await ingest(rows, fileName, ing);
   log(`Parivestra OS: new ${t.rows_new} · duplicate ${t.rows_duplicate} · remapped ${t.rows_remapped} · ` +
       `unmapped ${t.rows_unmapped} · bad ${t.rows_bad}`);

@@ -8,7 +8,7 @@ No keys or passwords are in this repo; they are handed over privately (see "Secr
 | Part | Tech | Where it runs today | Code |
 |---|---|---|---|
 | Website (frontend) | React 18 + Vite + TypeScript + Tailwind | Vercel (auto-deploy from `main`) | `apps/web` |
-| Database + login + logic | Supabase (Postgres, Auth, RLS, SQL functions) | Supabase cloud | `supabase/migrations` (0001 → 0030) |
+| Database + login + logic | Supabase (Postgres, Auth, RLS, SQL functions) | Supabase cloud | `supabase/migrations` (0001 → 0031) |
 | Reporting runner | Google Apps Script (hourly + 5-min triggers, web-app link) | Google account that can open all client/vendor sheets | `integrations/apps-script/parivestra_runner.gs` |
 | Portal helper (UpPromote, Tomhill) | Node.js + Playwright | Arya's laptop → to move to VPS / GitHub Actions | separate private repo (Arya) |
 
@@ -48,7 +48,7 @@ The website is only static files; all data and logic live in Supabase, so no ser
 ## 3. Database (Supabase)
 
 - Either keep the current project (pzatqhygbkpuebvqbjqe) and transfer it to the company organisation,
-  or create a new project and run every file in `supabase/migrations` **in order** (0001 → 0030) in the SQL Editor.
+  or create a new project and run every file in `supabase/migrations` **in order** (0001 → 0031) in the SQL Editor.
 - New project only: also re-enter the AppsFlyer apps (private seed SQL, handed over separately — not in git),
   clients, vendors and the runner key; and make the first user admin (first sign-up becomes admin).
 - Auth → URL configuration: set the Site URL / redirect URL to the new website address.

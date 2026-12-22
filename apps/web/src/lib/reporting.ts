@@ -56,7 +56,7 @@ export interface Run {
 export interface QcIssue { id: string; kind: string; identifier: string; detail: string; resolved: boolean; created_at: string; run_id: string | null }
 export interface CommissionChange { id: string; destination_id: string; old_pass_pct: number | null; new_pass_pct: number | null; reason: string; changed_at: string; changed_by: string | null }
 
-export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string; /** Excel tab to read (uploads) */ sheet_name?: string; /** upload: extra columns the vendor sees in the email, joined with | */ vendor_cols?: string }
+export interface ColumnMap { date: string; identifier: string; orders: string; sales: string; commission: string; filter_col?: string; filter_val?: string; /** Excel tab to read (uploads) */ sheet_name?: string; /** upload: extra columns the vendor sees in the email, joined with | */ vendor_cols?: string; /** the file's own columns in order, joined with | (used when vendor_cols = '*') */ file_header?: string }
 
 const STREAM_COLS = 'id, client_name, sub_account, pipeline_type, source_label, source_url, how_it_runs, default_pass_pct, live, column_map, notes, updated_at';
 
@@ -403,6 +403,8 @@ export interface SetupVendor {
   pct_basis: 'commission' | 'sales';
   /** AppsFlyer: only these campaign names; '' = all (0030) */
   campaigns: string;
+  /** no sheet link yet: the runner creates one (0031) */
+  sheet_auto: boolean;
   last_delivered_at: string | null; last_status: string; last_rows: number | null; last_error: string;
 }
 
@@ -414,7 +416,7 @@ export const fetchSetupClients = async () =>
 
 export const fetchSetupVendors = async () =>
   unwrap(await supabase.from('report_destinations')
-    .select('id, stream_id, partner_name, identifiers, pass_pct, pct_basis, campaigns, dest_sheet_url, dest_tab, active, last_delivered_at, last_status, last_rows, last_error')
+    .select('id, stream_id, partner_name, identifiers, pass_pct, pct_basis, campaigns, sheet_auto, dest_sheet_url, dest_tab, active, last_delivered_at, last_status, last_rows, last_error')
     .order('partner_name')) as SetupVendor[];
 
 export const saveClient = async (id: string | null, row: Partial<SetupClient> & { pipeline_type?: number }) =>
@@ -426,6 +428,14 @@ export const saveClient = async (id: string | null, row: Partial<SetupClient> & 
 export const deleteVendor = async (id: string) => {
   const gone = unwrap(await supabase.from('report_destinations').delete().eq('id', id).select('id')) as { id: string }[];
   if (!gone.length) throw new Error('Could not delete this vendor (no access).');
+};
+
+/** Wakes the runner now (vendor sheets after an upload). If the link is not set, its 5-minute check does it. */
+export const pingRunner = async () => {
+  try {
+    const url = unwrap(await supabase.rpc('report_mail_now_url')) as string;
+    if (url) await fetch(url, { method: 'POST', mode: 'no-cors', body: 'run-now' });
+  } catch { /* the 5-minute check does it */ }
 };
 
 /** Uploads: remove this account's rows of these dates, so the new file replaces them. */

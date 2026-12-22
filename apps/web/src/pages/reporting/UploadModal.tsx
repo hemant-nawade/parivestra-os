@@ -3,7 +3,7 @@ import { ErrorBox } from '@/components/ui';
 import { Button, Input, Label, Modal, Select } from '@/components/form';
 import { inr } from '@/lib/format';
 import {
-  cleanId, findHeaderRow, guessColumns, ingest, readTableFile, replaceDates, saveClient, saveVendor, toIngestRows, toIsoDate, updateStream,
+  cleanId, findHeaderRow, guessColumns, ingest, pingRunner, readTableFile, replaceDates, saveClient, saveVendor, toIngestRows, toIsoDate, updateStream,
   type ColumnMap, type FileSheet, type IngestResult, type SetupVendor,
 } from '@/lib/reporting';
 
@@ -62,7 +62,7 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
     setMap({
       date: keep('date'), identifier: keep('identifier'), orders: keep('orders'), sales: keep('sales'), commission: keep('commission'),
       filter_col: has(savedMap.filter_col) ? exact(savedMap.filter_col) : '', filter_val: savedMap.filter_val ?? '',
-      vendor_cols: (savedMap.vendor_cols ?? '').split('|').filter((x) => x && h.includes(x)).join('|'),
+      vendor_cols: savedMap.vendor_cols === '*' ? '*' : (savedMap.vendor_cols ?? '').split('|').filter((x) => x && h.includes(x)).join('|'),
     });
     setPickFor({}); setNewName({});
   }
@@ -100,8 +100,10 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
   const blank = counts.get('')?.n ?? 0;
   const ownerOf = (k: string) => vendors.find((v) => v.identifiers.includes(k))?.id ?? '';
   const chosen = (k: string) => pickFor[k] ?? ownerOf(k);
-  const vendorCols = (map.vendor_cols ?? '').split('|').filter(Boolean);
-  const toggleCol = (h: string) => setMap({ ...map, vendor_cols: (vendorCols.includes(h) ? vendorCols.filter((x) => x !== h) : [...vendorCols, h]).join('|') });
+  const allCols = header.filter((h) => h && !h.includes('|'));
+  const asFile = map.vendor_cols === '*';
+  const vendorCols = asFile ? [] : (map.vendor_cols ?? '').split('|').filter(Boolean);
+  const toggleCol = (h: string) => setMap({ ...map, vendor_cols: allCols.filter((x) => (x === h ? !vendorCols.includes(h) : vendorCols.includes(x))).join('|') });
 
   /** Saves the vendor picks: the value moves into that vendor's unique IDs (and out of the old vendor's). */
   async function saveVendorPicks() {
@@ -121,7 +123,7 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
       } else if (to) { ids.get(to)!.push(k); changed.add(to); }
     }
     for (const id of changed) await saveVendor(id, { identifiers: ids.get(id)! });
-    for (const f of fresh.values()) await saveVendor(null, { stream_id: streamId, partner_name: f.name, identifiers: f.ids, pass_pct: null });
+    for (const f of fresh.values()) await saveVendor(null, { stream_id: streamId, partner_name: f.name, identifiers: f.ids, pass_pct: null, sheet_auto: true });
   }
 
   async function load() {
@@ -132,11 +134,12 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
     if (!rows.length) { setErr(new Error('No rows left. Check the filter (e.g. Source = PARIV) and the Date column.')); return; }
     setBusy(true); setErr(null);
     try {
-      await updateStream(streamId, { column_map: { ...map, sheet_name: sheets.length > 1 ? cur.name : '' } });
+      await updateStream(streamId, { column_map: { ...map, file_header: allCols.join('|'), sheet_name: sheets.length > 1 ? cur.name : '' } });
       if (!map.commission) await saveClient(streamId, { af_rate: r > 0 ? r : null });
       await saveVendorPicks();
       if (replace) await replaceDates(streamId, dates[0], dates[dates.length - 1]);
       const res = await ingest(streamId, rows, fileName);
+      void pingRunner();                          // vendor sheets are refreshed right away
       setSheets([]); setFileName('');
       onDone(res);
     } catch (x) { setErr(x); } finally { setBusy(false); }
@@ -215,14 +218,15 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
               </div>
             )}
             <div className="rounded-xl border border-line p-3">
-              <div className="text-[13.5px] font-semibold text-navy">Columns the vendor sees in the email</div>
-              <p className="text-[12.5px] text-ink2">Date and vendor ID are always there. Tick the others, e.g. Lead No, Lead Stage. Leave out names and salary.</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {header.filter(Boolean).filter((h) => !h.includes('|') && h !== map.date && h !== map.identifier).map((h) => (
+              <div className="text-[13.5px] font-semibold text-navy">Columns the vendor sees (sheet and email)</div>
+              <p className="text-[12.5px] text-ink2">Date and vendor ID are always there. Tick the others, e.g. Lead No, Lead Stage. Leave out customer names, phone numbers and salary.</p>
+              <label className="mt-2 flex items-center gap-2 text-[13px]"><input type="checkbox" checked={asFile} onChange={(e) => setMap({ ...map, vendor_cols: e.target.checked ? '*' : '' })} /> Whole file, every column as downloaded</label>
+              {!asFile && <div className="mt-2 flex flex-wrap gap-1.5">
+                {allCols.filter((h) => h !== map.date && h !== map.identifier).map((h) => (
                   <button key={h} type="button" onClick={() => toggleCol(h)}
                     className={vendorCols.includes(h) ? 'rounded-lg border border-accent bg-accent/10 px-2 py-1 text-[12.5px] font-semibold text-accent' : 'rounded-lg border border-line px-2 py-1 text-[12.5px]'}>{h}</button>
                 ))}
-              </div>
+              </div>}
             </div>
             <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" className="mt-1" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
               <span><b>Replace these dates</b>: this file has the latest status, so the rows already loaded for {dates.length > 0 ? `${dates[0]} → ${dates[dates.length - 1]}` : 'these dates'} are removed first. Untick when a second file of the same days must be added.</span></label>
@@ -239,7 +243,7 @@ export default function UploadModal({ open, streamId, title, savedMap, savedRate
                 </tbody>
               </table>
             </div>
-            <p className="text-[12px] text-muted">Vendors get their part by Send now / the daily email.</p>
+            <p className="text-[12px] text-muted">Vendor sheets refresh in about a minute after Load. Vendors with an email also get the daily email.</p>
           </>
         )}
         {err !== null && <ErrorBox error={err} />}

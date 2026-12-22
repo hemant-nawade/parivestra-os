@@ -530,7 +530,45 @@ function runRequested_() {
     jobs.forEach(function (j) {                       // "Run for dates": each account with its own dates
       if (j.from) { Logger.log('Run for dates: ' + j.from + ' → ' + j.to); runAll_({ from: j.from, to: j.to, ids: [j.id] }); }
     });
+    vendorSheets_(cfg, jobs.map(function (j) { return j.id; }));
   } finally { lock.releaseLock(); }
+}
+
+/**
+ * Upload / portal-helper accounts: each vendor's own Google Sheet, refreshed after every new file.
+ * No sheet yet → it is created here (owner = this Google account; share it with the vendor yourself).
+ * The tab (default "Parivestra report") is rewritten each time with this month + last month.
+ */
+function vendorSheets_(cfg, ids) {
+  (rpc_(cfg, 'report_sheet_jobs', { p_key: cfg.key, p_streams: ids || [] }) || []).forEach(function (j) {
+    var label = j.client + (j.account ? ' · ' + j.account : '') + ' → ' + j.vendor;
+    try {
+      var ss, tab = j.tab || 'Parivestra report';
+      if (j.sheet_url) ss = SpreadsheetApp.openByUrl(j.sheet_url);
+      else {
+        ss = SpreadsheetApp.create('Parivestra <> ' + j.vendor + ' | ' + j.client + (j.account ? ' ' + j.account : ''));
+        ss.getSheets()[0].setName(tab);
+        rpc_(cfg, 'report_sheet_created', { p_key: cfg.key, p_dest: j.id, p_url: ss.getUrl() });
+      }
+      var data = rpc_(cfg, 'report_sheet_rows', { p_key: cfg.key, p_dest: j.id });
+      var width = data.columns.length;
+      var out = [data.columns].concat(data.table).map(function (l) {
+        return l.map(function (v) { var t = v == null ? '' : String(v); return /^[=+]/.test(t) ? ' ' + t : t; });   // never a formula
+      });
+      var sh = ss.getSheetByName(tab) || ss.insertSheet(tab);
+      sh.clearContents();
+      if (sh.getMaxRows() < out.length) sh.insertRowsAfter(sh.getMaxRows(), out.length - sh.getMaxRows());
+      if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+      sh.getRange(1, 1, out.length, width).setNumberFormat('@').setValues(out);   // plain text: IDs and dates stay as in the file
+      sh.getRange(1, 1, 1, width).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      done_(cfg, null, j.id, 'ok', out.length - 1, '');
+      Logger.log('Sheet: ' + label + ': ' + (out.length - 1) + ' row(s).');
+    } catch (e) {
+      done_(cfg, null, j.id, 'error', null, String(e.message || e));
+      Logger.log('Sheet FAILED: ' + label + ': ' + e);
+    }
+  });
 }
 
 /** One mail run at a time, so the instant link and the 5-minute check never send the same email twice. */

@@ -51,6 +51,8 @@ function FetchLine({ c }: { c: SetupClient }) {
   );
 }
 
+/** Upload / portal-helper account: vendors get a Google Sheet, prices are settled at month end. */
+const isUp = (c: SetupClient) => c.source_label === 'upload';
 const shortUrl = (u: string) => (u.includes('docs.google.com') ? 'Google Sheet' : u.replace(/^https?:\/\//, '').slice(0, 28));
 
 export default function Setup() {
@@ -179,9 +181,9 @@ export default function Setup() {
               </div>
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {running[c.id] && <span className="text-[12.5px] font-semibold text-warn">{running[c.id]}</span>}
-                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id] || c.source_label === 'upload'}
-                  title={c.live ? 'Run this account now (no need to open Apps Script)' : 'Switch the account on first'}
-                  onClick={() => runNow(c)}><Play size={14} /> Run now</Button>
+                <Button variant="ghost" className="!py-1.5" disabled={!isLeadOrAdmin || !c.live || !!running[c.id]}
+                  title={!c.live ? 'Switch the account on first' : isUp(c) ? 'Write the vendors’ Google Sheets again' : 'Run this account now (no need to open Apps Script)'}
+                  onClick={() => runNow(c)}><Play size={14} /> {isUp(c) ? 'Update sheets' : 'Run now'}</Button>
                 {c.portal_key && (
                   <Button className="!py-1.5" disabled={!isLeadOrAdmin || ['requested', 'running', 'need_login'].includes(c.fetch_status ?? '')}
                     title="Opens the portal on the helper PC. If the login expired, solve the captcha there."
@@ -195,7 +197,7 @@ export default function Setup() {
             </div>
 
             {c.portal_key && <FetchLine c={c} />}
-            {(!c.af_app_id || Number(c.af_rate ?? 0) > 0) && <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} clientOnly={!!c.af_app_id} />}
+            {(isUp(c) ? Number((dash.data ?? []).find((x) => x.stream_id === c.id)?.gross_month ?? 0) > 0 : !c.af_app_id || Number(c.af_rate ?? 0) > 0) && <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} clientOnly={!!c.af_app_id} />}
 
             {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
               <div className="mt-3 overflow-x-auto">
@@ -218,12 +220,13 @@ export default function Setup() {
                           </div>
                         </td>
                         <td className="whitespace-nowrap py-2.5 pr-3">
-                          {c.af_app_id ? (v.campaigns || <span className="text-muted">All campaigns</span>) : v.pass_pct == null ? <span className="text-warn">% not set</span> : <><b>{Number(v.pass_pct)}%</b> <span className="text-muted">{v.pct_basis === 'sales' ? 'of order value' : 'of our share'}</span></>}
+                          {c.af_app_id ? (v.campaigns || <span className="text-muted">All campaigns</span>) : isUp(c) && v.pass_pct == null ? <span className="text-muted">At month end</span> : v.pass_pct == null ? <span className="text-warn">% not set</span> : <><b>{Number(v.pass_pct)}%</b> <span className="text-muted">{v.pct_basis === 'sales' ? 'of order value' : 'of our share'}</span></>}
                         </td>
                         <td className="py-2.5 pr-3">
                           {v.dest_sheet_url && !c.af_app_id && <a href={v.dest_sheet_url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-accent">Sheet · {v.dest_tab} <ExternalLink size={12} /></a>}
                           {mailOf(v.id)?.active && mailOf(v.id)!.recipients.length > 0
                             ? <span className="block max-w-[220px] truncate" title={mailOf(v.id)!.recipients.join(', ')}>Email · {mailOf(v.id)!.recipients.join(', ')}</span>
+                            : v.sheet_auto && !v.dest_sheet_url && isUp(c) ? <span className="text-muted">Google Sheet is being created…</span>
                             : (c.af_app_id || !v.dest_sheet_url) && <span className="text-warn">No email added</span>}
                           {mailOf(v.id)?.last_error && <span className="block max-w-[220px] text-[12px] text-bad">{mailOf(v.id)!.last_error}</span>}
                         </td>
@@ -578,10 +581,11 @@ function VendorModal({ client, vendor, mail, onClose, onSaved }: { client: Setup
     name: vendor?.partner_name ?? '', ids: (vendor?.identifiers ?? []).join(', '),
     pct: vendor?.pass_pct == null ? '' : String(Number(vendor.pass_pct)),
     url: vendor?.dest_sheet_url ?? '', tab: vendor?.dest_tab ?? 'Parivestra report',
-    basis: vendor?.pct_basis ?? 'commission', campaigns: vendor?.campaigns ?? '',
+    basis: vendor?.pct_basis ?? 'commission', campaigns: vendor?.campaigns ?? '', auto: vendor ? vendor.sheet_auto : true,
     to: mail?.active ? mail.recipients.join(', ') : '', hour: mail?.send_hour ?? Math.min(23, (client.run_hour ?? 9) + 1),
   });
   const isAf = !!client.af_app_id;
+  const isUpload = isUp(client);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -604,7 +608,7 @@ function VendorModal({ client, vendor, mail, onClose, onSaved }: { client: Setup
     if (f.url.trim() && !SHEET_URL.test(f.url.trim())) { setErr(new Error('Vendor sheet link must be a docs.google.com/spreadsheets link, or leave it empty.')); return; }
     setBusy(true);
     try {
-      const row = { partner_name: f.name.trim(), identifiers: ids, pct_basis: f.basis, campaigns: isAf ? f.campaigns.trim() : '', dest_sheet_url: isAf ? '' : f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
+      const row = { partner_name: f.name.trim(), identifiers: ids, pct_basis: f.basis, campaigns: isAf ? f.campaigns.trim() : '', sheet_auto: isUpload && f.auto, dest_sheet_url: isAf ? '' : f.url.trim(), dest_tab: f.tab.trim() || 'Parivestra report' };
       let id = vendor?.id ?? '';
       if (vendor) {
         await saveVendor(vendor.id, row);
@@ -642,7 +646,7 @@ function VendorModal({ client, vendor, mail, onClose, onSaved }: { client: Setup
           <Field label="Campaign name filter" hint="Only these campaign names, comma between. Empty = all campaigns of this account.">
             <Input value={f.campaigns} onChange={(e) => setF({ ...f, campaigns: e.target.value })} placeholder="parivestra_gold" />
           </Field>
-        ) : (
+        ) : isUpload ? null : (
           <div>
             <Label>VENDOR GETS</Label>
             <div className="grid grid-cols-[110px_1fr] gap-2">
@@ -669,7 +673,8 @@ function VendorModal({ client, vendor, mail, onClose, onSaved }: { client: Setup
             <div><Label>VENDOR SHEET LINK (OPTIONAL)</Label><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://docs.google.com/spreadsheets/d/…" /></div>
             <div className="w-40"><Label>TAB</Label><Input value={f.tab} onChange={(e) => setF({ ...f, tab: e.target.value })} /></div>
           </div>
-          <p className="-mt-1 text-[12.5px] text-muted">The runner writes the vendor’s rows into this tab every day, with the vendor’s own commission. Leave empty if the vendor only gets email.</p>
+          <p className="-mt-1 text-[12.5px] text-muted">{isUpload ? 'The runner writes the vendor’s rows into this tab after every upload, without prices.' : 'The runner writes the vendor’s rows into this tab every day, with the vendor’s own commission. Leave empty if the vendor only gets email.'}</p>
+          {isUpload && !f.url.trim() && <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={f.auto} onChange={(e) => setF({ ...f, auto: e.target.checked })} /> Create a Google Sheet for this vendor (ready in about 5 minutes)</label>}
         </>}
         {err !== null && <ErrorBox error={err} />}
         <div className="flex items-center justify-end gap-2">
