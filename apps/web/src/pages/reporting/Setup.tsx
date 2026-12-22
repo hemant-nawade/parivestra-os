@@ -195,7 +195,7 @@ export default function Setup() {
             </div>
 
             {c.portal_key && <FetchLine c={c} />}
-            {(!c.af_app_id || Number(c.af_rate ?? 0) > 0) && <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} />}
+            {(!c.af_app_id || Number(c.af_rate ?? 0) > 0) && <MoneyStrip d={(dash.data ?? []).find((x) => x.stream_id === c.id)} clientOnly={!!c.af_app_id} />}
 
             {vs.length === 0 ? <div className="mt-3"><Empty>No vendors yet.</Empty></div> : (
               <div className="mt-3 overflow-x-auto">
@@ -742,7 +742,7 @@ function MailNowLink() {
 }
 
 /** Small card per account (Krishna sir, 16 Dec): how much comes to us and how much goes to vendors, this month. */
-function MoneyStrip({ d }: { d?: DashClient }) {
+function MoneyStrip({ d, clientOnly }: { d?: DashClient; /** AppsFlyer: no vendor commission, so only what we earn */ clientOnly?: boolean }) {
   const cell = (label: string, v: number, tone = '') => (
     <div className="rounded-lg bg-soft px-3 py-1.5">
       <div className="text-[11px] font-medium text-muted">{label}</div>
@@ -754,8 +754,8 @@ function MoneyStrip({ d }: { d?: DashClient }) {
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <span className="text-[12px] font-semibold text-muted">This month:</span>
       {cell('From client', d.gross_month)}
-      {cell('To vendors', d.passed_month)}
-      {cell('We keep', d.ours_month, 'text-ok')}
+      {!clientOnly && cell('To vendors', d.passed_month)}
+      {!clientOnly && cell('We keep', d.ours_month, 'text-ok')}
       <span className="text-[12px] text-muted">{d.data_till ? `data till ${new Date(`${d.data_till}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : 'no data yet'}</span>
     </div>
   );
